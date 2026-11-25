@@ -35,6 +35,12 @@ PR과 `dev`·`main` push에서는 GitHub Actions(`.github/workflows/ci.yml`)가 
 검출 프롬프트나 모델을 바꾼 PR은 `server/`에서 `uv run python -m qa.pd_eval <데이터.jsonl>`로 전후 지표를 비교합니다.
 사용법은 [개인정보 검출 평가](pd-eval.md)를 참고합니다.
 
+## 파이프라인 QA (실제 모델)
+
+같은 데이터셋을 시나리오(설정·동의 조건)별로 실제 파이프라인에 끝까지 돌려, 보내면 안 되는 개인정보가 외부 모델로 나갔는지 판정합니다.
+파이프라인 동작을 바꾼 PR은 `server/`에서 `uv run python -m qa.pipeline_qa qa/datasets/pd_1000.jsonl --sample 100`으로 누출 0을 확인합니다.
+사용법은 [파이프라인 QA 하네스](pipeline-qa.md)를 참고합니다.
+
 ## Llama 어댑터 개발 규칙
 
 [코드 컨벤션](convention-code.md)에 따라
