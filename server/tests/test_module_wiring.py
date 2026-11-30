@@ -12,7 +12,7 @@ import pytest
 from app.data.prompt_manager import PromptManager
 from app.main import Main
 from app.models.enums import EndReason, PromptIdx
-from app.models.llm_results import JudgeResult, Rule
+from app.models.llm_results import DetectedItem, JudgeResult, Rule
 from app.models.schemas import PrivacySetting, StartedRun
 from app.pipeline.planner import Plan, Planner
 from app.privacy.pd_detector import PDDetector, PDItem
@@ -94,7 +94,7 @@ def test_detector_and_planner_use_prompts_and_parser(
     assert [messages[0]["content"] for messages in model.messages[1:]] == [
         prompts.get_prompt(stage) for stage in stages
     ]
-    assert "[메모]\nAnswers:" in model.messages[-1][1]["content"]
+    assert "[Memo]\nAnswers:" in model.messages[-1][1]["content"]
     assert "id=1" in model.messages[-1][1]["content"]
     assert [entry.args[0] for entry in log_call.call_args_list] == [1] * 3
     assert [entry.kwargs["prompt_version"] for entry in log_call.call_args_list] == [
@@ -152,6 +152,20 @@ def test_parser_uses_judge_result_and_requires_all_model_output_fields() -> None
             '{"enough": false, "needConsent": false, "consentItems": [], "needIdx": [-1]}',
             PromptIdx.JUDGE,
         )
+
+
+def test_parser_recovers_trailing_period_and_missing_outer_brace() -> None:
+    """닫는 중괄호 뒤 마침표(}.)나 마지막 '}' 누락만 복구하고 앞선 설명문은 계속 거부한다."""
+    assert parser(
+        '{"items": [{"text": "윤서아", "category": 0}]}.',
+        PromptIdx.DETECT,
+    ) == [DetectedItem(text="윤서아", category=0)]
+    assert parser(
+        '{"items": [{"text": "윤서아", "category": 0}]',
+        PromptIdx.DETECT,
+    ) == [DetectedItem(text="윤서아", category=0)]
+    with pytest.raises(OutputFormatError):
+        parser('설명: {"items": []}', PromptIdx.DETECT)
 
 
 @pytest.mark.parametrize("stage", ["detect", "needs", "judge"])

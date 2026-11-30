@@ -345,6 +345,9 @@ class LocalLLMRunner:
                     return last_output, False, input_tokens, output_tokens, "stopped"
                 if result[4] != "length":
                     return result[0], result[1], input_tokens, output_tokens, result[4]
+                if on_token is not None and result[0]:
+                    # 이미 스트림으로 토큰을 보낸 경우 재시도로 중복 본문이 이어 붙는 것을 방지
+                    return "", False, input_tokens, output_tokens, "length_failed"
             return "", False, input_tokens, output_tokens, "length_failed"
 
     def _generate(
@@ -791,6 +794,9 @@ class LocalLLMRunner:
                     return last_output, False, input_tokens, output_tokens, "stopped"
                 if result[4] != "length":
                     return result[0], result[1], input_tokens, output_tokens, result[4]
+                if on_token is not None and result[0]:
+                    # 이미 스트림으로 토큰을 보낸 경우 재시도로 중복 본문이 이어 붙는 것을 방지
+                    return "", False, input_tokens, output_tokens, "length_failed"
             return "", False, input_tokens, output_tokens, "length_failed"
 
     def _log_call(
