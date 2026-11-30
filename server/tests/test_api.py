@@ -611,7 +611,7 @@ def test_custom_rule_reaches_consent_and_survives_restart(make_client: Any) -> N
                 JUDGE_ENOUGH,
             ],
             "WRITE": ["동작 전압이 0.62V인 공정을 개선하려면 어떻게 해야 하나요?"],
-            "GUARD": ['{"hits":[0]}', GUARD_PASS],
+            "GUARD": [GUARD_PASS],
             "REWRITE": [safe_request],
             "INTERPRET_CONSENT": ['{"decisions":[{"pdId":1,"allow":false}]}'],
         }
@@ -654,6 +654,8 @@ def test_failed_model_output_keeps_code_stage_and_never_sends_unchecked_request(
     outputs[stage] = [""] if stage in {"WRITE", "REWRITE", "ANSWER"} else ["not-json"]
     if stage == "REWRITE":
         outputs["GUARD"] = ['{"hits": [0]}']
+    if stage == "ANSWER":
+        outputs["WRITE"] = ["직장인이 이직을 준비할 때 무엇부터 하면 좋을지 알려 주세요."]
     client, _, gateway = make_client(outputs)
     chat_id, run_id = start(client)
     events = events_of(client, run_id)
@@ -765,7 +767,7 @@ def test_followup_model_inputs_use_prior_question_and_delivered_answer(
         for text in inputs:
             expected_history = "AI glasses" if restore == "compacted" else question
             assert expected_history in text
-            previous, current = text.split("[현재 입력]\n", 1)
+            previous, current = text.split("[Current Input]\n", 1)
             assert followup not in previous
             assert followup in current
             if task == "NEEDS":

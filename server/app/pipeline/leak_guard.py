@@ -2,15 +2,47 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
 from app.models.llm_results import GuardResult
-from app.privacy.pd_detector import CATEGORY_LABEL, PDItem
+from app.privacy.pd_detector import PDItem
 
 if TYPE_CHECKING:
     from app.runtime.local_llm_runner import LocalLLMRunner
+
+CHUNK_SIZE = 8
+_CJK_RE = re.compile(r"[\uAC00-\uD7A3\u3130-\u318F\u4E00-\u9FFF\u3040-\u30FF]")
+
+
+def _deterministic_match(value: str, request_text: str) -> bool:
+    """결정론적 원문 부분·경계 일치 여부 검사. 오탐 방지를 위해 보수적 기준만 허용."""
+    v = value.strip()
+    if not v:
+        return False
+    if _CJK_RE.search(v):
+        return len(v) >= 2 and v.casefold() in request_text.casefold()
+    if len(v) >= 4:
+        pre = r"(?<![A-Za-z0-9])" if v[0].isalnum() else ""
+        suf = r"(?![A-Za-z0-9])" if v[-1].isalnum() else ""
+        if re.search(pre + re.escape(v) + suf, request_text, re.IGNORECASE):
+            return True
+        digits = re.sub(r"\D", "", v)
+        if len(digits) >= 7 and digits in re.sub(r"\D", "", request_text):
+            return True
+        return False
+    if 2 <= len(v) <= 3 and (
+        any(c.isdigit() for c in v) or (v.isalpha() and v.isupper())
+    ):
+        return bool(
+            re.search(
+                r"(?<![A-Za-z0-9_])" + re.escape(v) + r"(?![A-Za-z0-9_])",
+                request_text,
+            )
+        )
+    return False
 
 
 class LeakGuard:
@@ -33,6 +65,7 @@ class LeakGuard:
         """요청문에 금지 개인정보가 드러났는지 검사.
 
         검사 대상(비허용 항목)이 없으면 모델 없이 통과.
+        결정론적 일치 항목은 즉시 적발해 제외하고 나머지 항목만 청크 단위로 모델 검사.
         모델 실패·형식 오류·중지는 passed=False, hits=[] (무엇을 고칠지 모름).
         """
         # 1. 입력값 확인
@@ -45,46 +78,53 @@ class LeakGuard:
         except ValueError as exc:
             raise RuntimeError("개인정보 테이블 형식이 맞지 않습니다") from exc
 
-        # 2. 허용되지 않은 항목만 검사 대상. 이 순서가 모델에 보이는 번호
+        # 2. 허용되지 않은 항목만 검사 대상.
         target_items = [item for item in items if not item.allowed]
         if not target_items:
             return GuardResult(passed=True, hits=[])
 
-        # 3. 번호 붙은 금지 목록 + 요청문으로 모델 호출. 이전 대화 없이 매번 새로 판단
-        guard_input = self.build_guard_input(request_text, target_items)
-        hit_idx: Any = None
-        ok = False
         if self._runner is None:
             raise PipelineError(ErrorCode.CONFIGURATION_ERROR, ErrorStage.GUARD)
-        if self._runner is not None:
+
+        # 3. 결정론적 원문 일치 사전 검사 (이미 맞춘 항목은 LLM 프롬프트에서 제외)
+        hit_id_set: set[int] = set()
+        remaining_items: list[PDItem] = []
+        for item in target_items:
+            if _deterministic_match(item.text, request_text):
+                if item.pd_id is None:
+                    raise PipelineError(ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD)
+                hit_id_set.add(item.pd_id)
+            else:
+                remaining_items.append(item)
+
+        # 4. 남은 항목을 CHUNK_SIZE(8)개씩 분할해 번호 목록 + 요청문으로 모델 호출
+        for start in range(0, len(remaining_items), CHUNK_SIZE):
+            chunk = remaining_items[start : start + CHUNK_SIZE]
+            guard_input = self.build_guard_input(request_text, chunk)
             hit_idx, ok, *_, reason = self._runner.request(
                 run_id, guard_input, PromptIdx.GUARD, chat_id
             )
             if not ok:
                 raise model_failure(reason, ErrorStage.GUARD)
+            if not isinstance(hit_idx, list):
+                raise PipelineError(ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD)
+            chunk_result = self.to_guard_result(hit_idx, chunk)
+            hit_id_set.update(chunk_result.hits)
 
-        # 4. 형식을 끝내 못 맞췄으면 실패. 고칠 항목을 모르므로 hits는 빈 목록
-        if not ok or not isinstance(hit_idx, list):
-            raise PipelineError(ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD)
-        else:
-            result = self.to_guard_result(hit_idx, target_items)
+        ordered_hits: list[int] = []
+        for item in target_items:
+            if item.pd_id is not None and item.pd_id in hit_id_set and item.pd_id not in ordered_hits:
+                ordered_hits.append(item.pd_id)
 
-        # 미구현: 검사 동작 로그 기록 (ChatManager 구현 후 주석 해제)
-        # self._chat_manager.log_event(
-        #     run_id,
-        #     "guard",
-        #     {"request_text": request_text, "hits": result.hits, "passed": result.passed},
-        # )
-        return result
+        if ordered_hits:
+            return GuardResult(passed=False, hits=ordered_hits)
+        return GuardResult(passed=True, hits=[])
 
     def build_guard_input(self, request_text: str, target_items: list[PDItem]) -> str:
-        """금지 항목에 0부터 번호와 종류를 붙인 목록을 만들고 요청문과 합침."""
-        lines = [
-            f"{idx}.[{CATEGORY_LABEL.get(item.category, '개인정보')}] {item.text}"
-            for idx, item in enumerate(target_items)
-        ]
+        """금지 항목에 0부터 번호만 붙여 목록을 만들고 요청문과 합침 ([<kind>] 충돌 제거)."""
+        lines = [f"{idx}. {item.text}" for idx, item in enumerate(target_items)]
         return (
-            "[금지 목록]\n" + "\n".join(lines) + f"\n\n[요청문]\n{request_text.strip()}"
+            "[Forbidden List]\n" + "\n".join(lines) + f"\n\n[Request]\n{request_text.strip()}"
         )
 
     def to_guard_result(

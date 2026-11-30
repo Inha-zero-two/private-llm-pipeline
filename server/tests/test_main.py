@@ -584,10 +584,15 @@ def test_round_trip_links_reply_to_selected_needs(selected_needs: list[str]) -> 
     memo_manager.add_answer.assert_called_once_with(selected_needs, "답")
     assert planner.judge.call_count == 2
     memo = planner.judge.call_args_list[1].args[1]
-    expected_sections = [
-        f"Need:\n{need}\n원문:\n" + ("[답변 1]\n답" if need in selected_needs else "")
-        for need in needs
-    ]
+    expected_sections: list[str] = []
+    for need in needs:
+        if need not in selected_needs:
+            body = ""
+        elif need == selected_needs[0]:
+            body = "[Answer 1]\n답"
+        else:
+            body = f"[Answer 1]\n(same as [Answer 1] under '{selected_needs[0]}')"
+        expected_sections.append(f"Need:\n{need}\nContent:\n{body}")
     assert memo == (
         "Question: 질문\nNeeds:\n- 경력\n- 학력\n- 직무\nAnswers:\n"
         + "\n\n".join(expected_sections)
@@ -597,6 +602,34 @@ def test_round_trip_links_reply_to_selected_needs(selected_needs: list[str]) -> 
     assert names(log).count("send") == 1
     assert ("save_message", "assistant", "최종 답변") in log
     assert finished_with(log) == EndReason.INFO_ENOUGH
+
+
+def test_memo_manager_deduplicates_shared_answers_across_needs() -> None:
+    """여러 need에 같은 답변이 저장돼도 원문은 첫 항목에만 두고 나머지는 참조로 표기한다."""
+    runner = Mock()
+    runner.get_input_limit.return_value = 26_000
+    runner.tokenize.side_effect = str.split
+    prompt_manager = Mock()
+    prompt_manager.get_prompt.return_value = "요약 프롬프트"
+    manager = MemoManager(runner, prompt_manager)
+    manager.start(1, "질문")
+    manager.set_needs(["n1", "n2", "n3"])
+
+    first_answer = "본문" * 200
+    manager.add_answer(["n1", "n2", "n3"], first_answer)
+    memo_first = manager.read_all()
+    assert memo_first.count(first_answer) == 1
+    assert "Need:\nn2\nContent:\n[Answer 1]\n(same as [Answer 1] under 'n1')" in memo_first
+    assert "Need:\nn3\nContent:\n[Answer 1]\n(same as [Answer 1] under 'n1')" in memo_first
+
+    second_answer = "추가본문" * 100
+    manager.add_answer(["n2", "n3"], second_answer)
+    memo_second = manager.read_all()
+    assert memo_second.count(second_answer) == 1
+    assert (
+        "Need:\nn3\nContent:\n[Answer 1]\n(same as [Answer 1] under 'n1')\n"
+        "[Answer 2]\n(same as [Answer 2] under 'n2')"
+    ) in memo_second
 
 
 def test_call_limit_stops_round_trips() -> None:

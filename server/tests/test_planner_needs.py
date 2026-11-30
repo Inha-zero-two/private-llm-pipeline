@@ -39,7 +39,7 @@ def test_input_lists_needs_with_zero_based_numbers() -> None:
     judge(planner)
     judge_input = runner.request.call_args.args[1]
     assert (
-        "[필요 정보]\n0. 이직을 고려하는 이유\n1. 현재 직무 및 경력 분석\n\n[메모]"
+        "[Required Info]\n0. 이직을 고려하는 이유\n1. 현재 직무 및 경력 분석\n\n[Memo]"
         in (judge_input)
     )
 
@@ -79,7 +79,7 @@ def test_without_needs_lists_none_and_any_number_is_out_of_range() -> None:
     planner, runner = planner_with(*[judged([0])] * (NEED_RETRIES + 1))
     with pytest.raises(RuntimeError):
         judge(planner, needs=None)
-    assert "[필요 정보]\n없음" in runner.request.call_args.args[1]
+    assert "[Required Info]\nNone" in runner.request.call_args.args[1]
 
 
 def test_direct_raw_plan_is_not_retried() -> None:

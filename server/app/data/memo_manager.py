@@ -264,18 +264,33 @@ class MemoManager:
         """저장된 메모와 추가·요약 후보에 같은 문자열 형식을 적용한다."""
         memo = self._require_memo()
         needs = "\n".join(f"- {need}" for need in memo.needs)
-        answer_text = "\n\n".join(
-            self._format_need(need, items) for need, items in answers.items()
-        )
+        seen: dict[str, tuple[str, int]] = {}
+        sections: list[str] = []
+        for need, items in answers.items():
+            formatted_items: list[str] = []
+            for index, answer in enumerate(items, 1):
+                first = seen.get(answer)
+                if answer and first is not None:
+                    first_need, first_index = first
+                    formatted_items.append(
+                        f"[Answer {index}]\n(same as [Answer {first_index}] under '{first_need}')"
+                    )
+                else:
+                    if answer:
+                        seen[answer] = (need, index)
+                    formatted_items.append(f"[Answer {index}]\n{answer}")
+            original = "\n".join(formatted_items)
+            sections.append(f"Need:\n{need}\nContent:\n{original}")
+        answer_text = "\n\n".join(sections)
         return f"Question: {memo.question}\nNeeds:\n{needs}\nAnswers:\n{answer_text}"
 
     @staticmethod
     def _format_need(need: str, answers: list[str]) -> str:
         """need 하나와 그 항목에 수집한 답변들을 독립적인 입력으로 묶는다."""
         original = "\n".join(
-            f"[답변 {index}]\n{answer}" for index, answer in enumerate(answers, 1)
+            f"[Answer {index}]\n{answer}" for index, answer in enumerate(answers, 1)
         )
-        return f"Need:\n{need}\n원문:\n{original}"
+        return f"Need:\n{need}\nContent:\n{original}"
 
     def clear(self) -> None:
         """현재 실행 ID와 메모를 초기화한다."""
