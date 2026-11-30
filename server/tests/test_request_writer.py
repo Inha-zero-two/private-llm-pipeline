@@ -28,6 +28,7 @@ class FakeRunner:
         self.prompt_manager = FakePromptManager()
         self.runner_limit = runner_limit
         self.requests: list[tuple[Any, ...]] = []
+        self.use_contexts: list[bool] = []
 
     def tokenize(self, text: str) -> list[int]:
         return [0] * len(text)
@@ -36,9 +37,16 @@ class FakeRunner:
         return self.runner_limit
 
     def request(
-        self, run_id: str, input_: str, prompt_idx: PromptIdx, chat_id: str | None
+        self,
+        run_id: str,
+        input_: str,
+        prompt_idx: PromptIdx,
+        chat_id: str | None,
+        *,
+        use_context: bool = False,
     ) -> tuple[Any, ...]:
         self.requests.append((run_id, prompt_idx, chat_id))
+        self.use_contexts.append(use_context)
         return "요청문: 대학교 학생입니다.", True, 1, 1, "stop"
 
 
@@ -68,3 +76,11 @@ def test_rewrite_uses_smaller_runner_limit() -> None:
         writer.rewrite(previous, [2], ["지원동기"], PD_TABLE, 1)
     assert caught.value.code == ErrorCode.INPUT_LIMIT_EXCEEDED
     assert runner.requests == []
+
+
+def test_write_uses_context_and_rewrite_does_not() -> None:
+    runner = FakeRunner()
+    writer = RequestWriter(runner)  # type: ignore[arg-type]
+    writer.write("질문", "", PD_TABLE, ["지원동기"], 1, 1)
+    writer.rewrite("인하대 학생입니다.", [2], ["지원동기"], PD_TABLE, 1, 1)
+    assert runner.use_contexts == [True, False]

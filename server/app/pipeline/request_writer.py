@@ -130,8 +130,13 @@ class RequestWriter:
         # 입력이 한도를 넘으면 모델을 부르지 않고 실패로 처리
         if len(self._runner.tokenize(input_)) > _input_limit(self._runner, prompt_idx):
             raise PipelineError(ErrorCode.INPUT_LIMIT_EXCEEDED, ErrorStage(prompt_idx))
+        use_context = (
+            prompt_idx == PromptIdx.WRITE
+            and run_id is not None
+            and chat_id is not None
+        )
         output, ok, *_, reason = self._runner.request(
-            run_id, input_, prompt_idx, chat_id
+            run_id, input_, prompt_idx, chat_id, use_context=use_context
         )
         if not ok:
             raise model_failure(reason, ErrorStage(prompt_idx))
