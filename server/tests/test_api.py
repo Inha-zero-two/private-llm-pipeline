@@ -61,6 +61,10 @@ class RoutedLlama:
     def __init__(self, outputs: dict[str, list[str]]) -> None:
         prompts = PromptManager()
         self._task_of = {prompts.get_prompt(idx): idx.name for idx in PromptIdx}
+        try:
+            self._task_of[prompts.get_prompt("WRITE_FOLLOWUP")] = "WRITE"
+        except (KeyError, RuntimeError):
+            pass
         self._task_of["Answer briefly."] = "CHECK"  # Runner의 연결 확인
         self.outputs = {name: deque(values) for name, values in outputs.items()}
         self.outputs.setdefault("CHECK", deque(["OK"]))

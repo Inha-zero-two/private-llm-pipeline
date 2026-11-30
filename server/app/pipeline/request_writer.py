@@ -61,23 +61,41 @@ class RequestWriter:
             raise TypeError("memo는 문자열이어야 합니다")
         items = _to_items(pd_table)
         need_text = _need_text(need)
+        is_followup = "[Answer 1]" in memo
+        memo_text = memo.strip() or "None"
+        followup_prompt = self._followup_prompt() if is_followup else None
 
         # 2. 질문, 필요 정보, 메모, 개인정보 허용 상태를 모델 입력 하나로 합치기
         write_input = (
             f"[Question]\n{question.strip()}\n\n"
             f"[Required Info]\n{need_text}\n\n"
-            f"[Memo]\n{memo.strip() or 'None'}\n\n"
+            f"[Memo]\n{memo_text}\n\n"
             f"[Allowed Personal Data]\n{_pd_lines(items, allowed=True)}\n\n"
             f"[Forbidden Personal Data]\n{_pd_lines(items, allowed=False)}"
         )
 
         # 3. 로컬 모델로 요청문 생성
-        result = self._generate(run_id, write_input, PromptIdx.WRITE, chat_id)
+        result = self._generate(
+            run_id,
+            write_input,
+            PromptIdx.WRITE,
+            chat_id,
+            system_prompt=followup_prompt,
+        )
         # 미구현: 요청문 동작 로그 기록 (ChatManager 구현 후 주석 해제)
         # self._chat_manager.log_event(
         #     run_id, "draft", {"kind": "write", "request_text": result}
         # )
         return result
+
+    def _followup_prompt(self) -> str | None:
+        """후속 보충 질의(Round >= 1)용 WRITE_FOLLOWUP 시스템 프롬프트 조회."""
+        if self._runner is None or self._runner.prompt_manager is None:
+            return None
+        try:
+            return self._runner.prompt_manager.get_prompt("WRITE_FOLLOWUP")
+        except (KeyError, RuntimeError):
+            return None
 
     def rewrite(
         self,
@@ -122,21 +140,32 @@ class RequestWriter:
         return result
 
     def _generate(
-        self, run_id: int, input_: str, prompt_idx: PromptIdx, chat_id: int | None
+        self,
+        run_id: int | None,
+        input_: str,
+        prompt_idx: PromptIdx,
+        chat_id: int | None,
+        *,
+        system_prompt: str | None = None,
     ) -> str | None:
         """Runner로 텍스트를 생성하고 정리. 실패·중지·빈 답변·입력 초과는 None."""
         if self._runner is None:
             raise PipelineError(ErrorCode.CONFIGURATION_ERROR, ErrorStage(prompt_idx))
         # 입력이 한도를 넘으면 모델을 부르지 않고 실패로 처리
-        if len(self._runner.tokenize(input_)) > _input_limit(self._runner, prompt_idx):
+        if len(self._runner.tokenize(input_)) > _input_limit(
+            self._runner, prompt_idx, system_prompt
+        ):
             raise PipelineError(ErrorCode.INPUT_LIMIT_EXCEEDED, ErrorStage(prompt_idx))
         use_context = (
             prompt_idx == PromptIdx.WRITE
             and run_id is not None
             and chat_id is not None
         )
+        request_kwargs: dict[str, Any] = {"use_context": use_context}
+        if system_prompt is not None:
+            request_kwargs["system_prompt"] = system_prompt
         output, ok, *_, reason = self._runner.request(
-            run_id, input_, prompt_idx, chat_id, use_context=use_context
+            run_id, input_, prompt_idx, chat_id, **request_kwargs
         )
         if not ok:
             raise model_failure(reason, ErrorStage(prompt_idx))
@@ -152,15 +181,23 @@ class RequestWriter:
         return cleaned
 
 
-def _input_limit(runner: LocalLLMRunner, prompt_idx: PromptIdx) -> int:
+def _input_limit(
+    runner: LocalLLMRunner,
+    prompt_idx: PromptIdx,
+    system_prompt: str | None = None,
+) -> int:
     """INPUT_TOKEN_LIMIT와 Runner의 실제 입력 한도 중 작은 값.
 
     시스템 프롬프트가 길면 Runner 한도가 더 작아질 수 있어 함께 확인.
     """
-    if runner.prompt_manager is None:
+    if system_prompt is None and runner.prompt_manager is None:
         return INPUT_TOKEN_LIMIT
-    system_prompt = runner.prompt_manager.get_prompt(prompt_idx)
-    return min(INPUT_TOKEN_LIMIT, runner.get_input_limit(system_prompt))
+    prompt = (
+        system_prompt
+        if system_prompt is not None
+        else runner.prompt_manager.get_prompt(prompt_idx)  # type: ignore[union-attr]
+    )
+    return min(INPUT_TOKEN_LIMIT, runner.get_input_limit(prompt))
 
 
 def _to_items(pd_table: list[Any]) -> list[PDItem]:
