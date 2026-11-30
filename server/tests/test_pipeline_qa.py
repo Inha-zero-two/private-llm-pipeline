@@ -236,14 +236,15 @@ def test_consent_deny_is_answered(
         {
             "DETECT": [DETECT_PHONE],
             "NEEDS": [NEEDS],
-            "JUDGE": [JUDGE_CONSENT],
+            # 전부 거절해도 거절한 정보를 빼고 다시 판단한다
+            "JUDGE": [JUDGE_CONSENT, JUDGE_ENOUGH],
             "CONSENT": [CONSENT_TEXT],
             "ANSWER": [ANSWER],
         },
     )
     result = run_one("deny", tmp_path)
     assert result.passed, result
-    assert result.end_reason == EndReason.CONSENT_DENIED
+    assert result.end_reason == EndReason.INFO_ENOUGH
     assert [c.items for c in result.consents] == [[PHONE]]
     assert result.sent == []
 

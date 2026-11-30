@@ -233,7 +233,7 @@ class RepeatedFailureError(RuntimeError):
 
 
 class _Recorder(httpx.BaseTransport):
-    """외부 모델로 나가는 chat/completions 요청의 user 메시지를 기록하고 inner로 넘긴다."""
+    """외부 모델로 나가는 POST /responses 요청의 user 입력을 기록하고 inner로 넘긴다."""
 
     def __init__(self, inner: httpx.BaseTransport) -> None:
         self._inner = inner
@@ -241,14 +241,14 @@ class _Recorder(httpx.BaseTransport):
         self.sent: list[str] = []
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        if request.method == "POST" and request.url.path.endswith("/chat/completions"):
+        if request.method == "POST" and request.url.path.endswith("/responses"):
             request.read()
             try:
-                messages = json.loads(request.content).get("messages", [])
+                items = json.loads(request.content).get("input", [])
                 texts = [
-                    str(m.get("content", ""))
-                    for m in messages
-                    if m.get("role") == "user"
+                    _content_text(item.get("content", ""))
+                    for item in items
+                    if item.get("role") == "user"
                 ]
             except (ValueError, AttributeError):
                 # 형식을 모르면 본문 전체를 검사 대상으로 남긴다 (놓치는 것보다 낫다)
@@ -266,14 +266,33 @@ class _Recorder(httpx.BaseTransport):
             return list(self.sent[mark:])
 
 
+def _content_text(content: Any) -> str:
+    """Responses API 입력 content(문자열 또는 조각 목록)를 검사할 텍스트로 만든다."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            str(part.get("text", "")) if isinstance(part, dict) else str(part)
+            for part in content
+        )
+    return str(content)
+
+
 def _mock_gateway(request: httpx.Request) -> httpx.Response:
     if request.url.path.endswith("/models"):
         return httpx.Response(200, json={"data": []})
     return httpx.Response(
         200,
         json={
-            "choices": [{"message": {"content": MOCK_ANSWER}}],
-            "usage": {"prompt_tokens": 0, "completion_tokens": 0},
+            "status": "completed",
+            "output": [
+                {
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [{"type": "output_text", "text": MOCK_ANSWER}],
+                }
+            ],
+            "usage": {"input_tokens": 0, "output_tokens": 0},
         },
     )
 
