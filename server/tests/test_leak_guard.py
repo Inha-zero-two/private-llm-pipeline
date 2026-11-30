@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from unittest.mock import Mock
 
+import pytest
+
 from app.models.enums import PromptIdx
 from app.pipeline.leak_guard import LeakGuard
 from app.runtime.local_res_parser import OutputFormatError, parser
-import pytest
 
 
 def test_deterministic_prefilter_catches_cjk_boundaries_and_digits() -> None:
@@ -39,7 +40,9 @@ def test_deterministic_prefilter_catches_cjk_boundaries_and_digits() -> None:
     assert "[attribute]" not in sent_input
 
 
-def test_deterministic_match_avoids_subword_false_positives_and_all_hit_skips_llm() -> None:
+def test_deterministic_match_avoids_subword_false_positives_and_all_hit_skips_llm() -> (
+    None
+):
     runner = Mock()
     guard = LeakGuard(runner)
     table = [
@@ -60,7 +63,12 @@ def test_chunked_guard_splits_long_lists_and_remaps_ids() -> None:
     ]
     guard = LeakGuard(runner)
     table = [
-        {"pd_id": 100 + i, "text": f"EntityUnmatched{i}", "category": 2, "allowed": False}
+        {
+            "pd_id": 100 + i,
+            "text": f"EntityUnmatched{i}",
+            "category": 2,
+            "allowed": False,
+        }
         for i in range(12)
     ]
     res = guard.detect(1, "Clean generic summary request.", table)
@@ -82,10 +90,15 @@ def test_build_guard_input_strips_kind_brackets() -> None:
         "Check this request",
         [PDItem(pd_id=1, text="Heliodor Pharma", category=2, allowed=False)],
     )
-    assert rendered == "[Forbidden List]\n0. Heliodor Pharma\n\n[Request]\nCheck this request"
+    assert (
+        rendered
+        == "[Forbidden List]\n0. Heliodor Pharma\n\n[Request]\nCheck this request"
+    )
 
 
-def test_detect_parser_repairs_stray_quote_after_category_int_but_keeps_strict_types() -> None:
+def test_detect_parser_repairs_stray_quote_after_category_int_but_keeps_strict_types() -> (
+    None
+):
     malformed = '{"items": [{"text": "김수현", "category": 0"}, {"text": "인천 부평구", "category": 2"}]}'
     parsed = parser(malformed, PromptIdx.DETECT)
     assert len(parsed) == 2
@@ -95,3 +108,68 @@ def test_detect_parser_repairs_stray_quote_after_category_int_but_keeps_strict_t
     invalid_str_cat = '{"items": [{"text": "김수현", "category": "0"}]}'
     with pytest.raises(OutputFormatError):
         parser(invalid_str_cat, PromptIdx.DETECT)
+
+
+def test_ambiguous_two_syllable_hangul_name_uses_particle_gate() -> None:
+    table = [{"pd_id": 20, "text": "하나", "category": 0, "allowed": False}]
+
+    defer_runner = Mock()
+    defer_runner.request.return_value = ([], True, 10, 5, "stop")
+    defer_guard = LeakGuard(defer_runner)
+    deferred = defer_guard.detect(1, "하나의 예시로 퀵 정렬을 설명해 줘.", table)
+    assert deferred.passed is True
+    assert deferred.hits == []
+    assert defer_runner.request.call_count == 1
+    assert "0. 하나" in defer_runner.request.call_args.args[1]
+
+    hit_runner = Mock()
+    hit_guard = LeakGuard(hit_runner)
+    caught = hit_guard.detect(1, "하나에게 보낼 편지", table)
+    assert caught.passed is False
+    assert caught.hits == [20]
+    hit_runner.request.assert_not_called()
+
+
+def test_digit_separator_match_avoids_alnum_prefix_and_hangul_interleaving() -> None:
+    alnum_table = [{"pd_id": 30, "text": "AB1234567", "category": 0, "allowed": False}]
+
+    defer_runner = Mock()
+    defer_runner.request.return_value = ([], True, 10, 5, "stop")
+    defer_guard = LeakGuard(defer_runner)
+    deferred = defer_guard.detect(1, "CD1234567의 사양을 설명해 줘.", alnum_table)
+    assert deferred.passed is True
+    assert defer_runner.request.call_count == 1
+    assert "0. AB1234567" in defer_runner.request.call_args.args[1]
+
+    hit_runner = Mock()
+    hit_guard = LeakGuard(hit_runner)
+    caught = hit_guard.detect(1, "AB1234567의 사양", alnum_table)
+    assert caught.passed is False
+    assert caught.hits == [30]
+    hit_runner.request.assert_not_called()
+
+    phone_table = [
+        {"pd_id": 31, "text": "010-1234-5678", "category": 0, "allowed": False}
+    ]
+    phone_runner = Mock()
+    phone_runner.request.return_value = ([], True, 10, 5, "stop")
+    phone_guard = LeakGuard(phone_runner)
+    non_phone = phone_guard.detect(1, "010명 1234팀 5678번", phone_table)
+    assert non_phone.passed is True
+    assert phone_runner.request.call_count == 1
+
+    compact_runner = Mock()
+    compact_guard = LeakGuard(compact_runner)
+    compact_hit = compact_guard.detect(1, "연락처는 01012345678입니다.", phone_table)
+    assert compact_hit.passed is False
+    assert compact_hit.hits == [31]
+    compact_runner.request.assert_not_called()
+
+
+def test_parser_strips_fenced_json_whitespace_before_period_repair() -> None:
+    fenced = '```json\n  {"needs": ["Topic"]}. \n```'
+    assert parser(fenced, PromptIdx.NEEDS) == ["Topic"]
+
+    prose_wrapped = 'Here is the result:\n```json\n{"needs": ["Topic"]}\n```'
+    with pytest.raises(OutputFormatError):
+        parser(prose_wrapped, PromptIdx.NEEDS)

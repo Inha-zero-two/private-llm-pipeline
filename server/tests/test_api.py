@@ -765,7 +765,9 @@ def test_failed_model_output_keeps_code_stage_and_never_sends_unchecked_request(
     if stage == "REWRITE":
         outputs["GUARD"] = ['{"hits": [0]}']
     if stage == "ANSWER":
-        outputs["WRITE"] = ["직장인이 이직을 준비할 때 무엇부터 하면 좋을지 알려 주세요."]
+        outputs["WRITE"] = [
+            "직장인이 이직을 준비할 때 무엇부터 하면 좋을지 알려 주세요."
+        ]
     client, _, gateway = make_client(outputs)
     chat_id, run_id = start(client)
     events = events_of(client, run_id)

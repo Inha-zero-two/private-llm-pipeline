@@ -63,7 +63,7 @@ flowchart TD
 
 ## 알려진 한계
 
-- Runner의 `manual_request`는 출력 상한(5,000토큰)에 걸리면 같은 입력으로 다시 생성함. 이때 앞 시도에서 이미 보낸 토큰이 화면에 남은 채 처음부터 다시 흘러감. 상한이 커서 드물지만, 생기면 답변이 겹쳐 보일 수 있음
+- Runner의 `manual_request`는 `on_token` 스트리밍 콜백으로 이미 출력을 내보낸 시도가 출력 상한(`length`)으로 끝나면 중복 생성이 이어 붙지 않도록 재시도하지 않고 `length_failed`를 반환함. 이때 `AnswerGenerator`는 버퍼에 남은 부분 텍스트를 비운 뒤 출력 상한 오류(`length_failed` / `MODEL_OUTPUT_LIMIT`)를 전달함. 다만 메모가 `OVERSIZED_MEMO_CHARS`(12,000자)를 넘거나 반복 요청으로 판정된 경우에는 스트리밍 없이 간결화 예산 프롬프트(`_COMPACT_BUDGET_SUFFIX`)로 호출하고, `length_failed` 시 `_STRICT_RECOVERY_SUFFIX`로 1회 복구 재시도한 뒤 결과를 전송함
 - 메모는 Main이 `memo_manager.read_all()`로 받은 그대로 넣음. 메모가 모델 입력 한도를 넘으면 Runner가 실패를 돌려주고 오류로 처리됨
 
 ## 사용법

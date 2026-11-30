@@ -72,7 +72,7 @@ def parser(raw_output: str, prompt_idx: PromptIdx | str) -> ParsedResult:
         and lines[0].rstrip("\r") in {"```", "```json"}
         and lines[-1] == "```"
     ):
-        source = "\n".join(lines[1:-1])
+        source = "\n".join(lines[1:-1]).strip()
 
     # 3. JSON을 한 번 읽고 작업에 해당하는 필드의 값 추출
     try:

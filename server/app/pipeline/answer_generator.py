@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from queue import Queue
 from threading import Thread
 from typing import TYPE_CHECKING
@@ -49,8 +49,10 @@ _STRICT_RECOVERY_SUFFIX = (
     "all essential points with ZERO verbatim repetition."
 )
 
-_FENCE_OPEN_RE = re.compile(r"^\s*(```+|~~~+)")
-_SINGLE_DOLLAR_RE = re.compile(r"(?<!\$)\$(?!\$)([^$\n|]+?)(?<!\$)\$(?!\$)")
+_FENCE_LINE_RE = re.compile(r"^((?: {0,3}> ?)*)( {0,3})(```+|~~~+)(.*)$")
+_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+_QUOTE_PREFIX_RE = re.compile(r"^(?: {0,3}> ?)*")
+_SINGLE_DOLLAR_RE = re.compile(r"(?<!\$)\$(?!\$)([^$\n|]+?)(?<!\$)\$(?!\$)(?!\d)")
 _DISPLAY_DOLLAR_RE = re.compile(r"(?s)\$\$(.+?)\$\$")
 _DISPLAY_BRACKET_RE = re.compile(r"(?s)\\\[(.+?)\\\]")
 _INLINE_PAREN_RE = re.compile(r"\\\((.+?)\\\)")
@@ -94,6 +96,19 @@ _TEX_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     (r"\\Omega(?![A-Za-z])", "Ω"),
 )
 _TEX_COMPILED = [(re.compile(pat), repl) for pat, repl in _TEX_REPLACEMENTS]
+
+
+def _compile_bare_tex_pattern(pat: str) -> re.Pattern[str]:
+    alts = [
+        r"(?<![A-Za-z0-9_:\\])" + alt.replace("(?![A-Za-z])", "(?![A-Za-z\\\\])")
+        for alt in pat.split("|")
+    ]
+    return re.compile("|".join(alts))
+
+
+_BARE_TEX_COMPILED = [
+    (_compile_bare_tex_pattern(pat), repl) for pat, repl in _TEX_REPLACEMENTS
+]
 _TEXT_WRAPPER_RE = re.compile(
     r"\\(?:text|mathrm|mathbf|textbf|operatorname|mathit)\{([^{}]*)\}"
 )
@@ -110,40 +125,94 @@ _SUP3_RE = re.compile(r"\^\{3\}|\^3(?![\dA-Za-z])")
 _SUB_BRACED_RE = re.compile(r"_\{([A-Za-z0-9]{1,4})\}")
 
 
+def _format_sqrt_n(degree: str, radicand: str) -> str:
+    d = degree.strip()
+    r = radicand.strip()
+    if d == "2":
+        return f"√({r})"
+    if d == "3":
+        return f"∛({r})"
+    if d == "4":
+        return f"∜({r})"
+    return f"root({d}, {r})"
+
+
 def _clean_tex_commands(expr: str) -> str:
     """수식 표현 내부/주변의 잔여 LaTeX 명령어를 깔끔한 유니코드로 변환."""
     out = expr
     out = _LEFT_RIGHT_RE.sub("", out)
     out = _ESCAPED_PCT_RE.sub("%", out)
     out = _TEX_SPACE_RE.sub(" ", out)
+    for pat, repl in _TEX_COMPILED:
+        out = pat.sub(repl, out)
     for _ in range(3):
         updated = _TEXT_WRAPPER_RE.sub(r"\1", out)
         updated = _FRAC_RE.sub(lambda m: _format_frac(m.group(1), m.group(2)), updated)
-        updated = _SQRT_N_RE.sub(r"\1√(\2)", updated)
+        updated = _SQRT_N_RE.sub(
+            lambda m: _format_sqrt_n(m.group(1), m.group(2)), updated
+        )
         updated = _SQRT_RE.sub(r"√(\1)", updated)
         if updated == out:
             break
         out = updated
-    for pat, repl in _TEX_COMPILED:
-        out = pat.sub(repl, out)
     out = _SUP2_RE.sub("²", out)
     out = _SUP3_RE.sub("³", out)
     out = _SUB_BRACED_RE.sub(r"_\1", out)
     return out
 
 
-def _needs_frac_parens(part: str) -> bool:
-    if part.startswith("(") and part.endswith(")"):
+def _clean_bare_tex_commands(text: str) -> str:
+    """구분자 밖 평문에서 명시적 LaTeX 매크로와 경로가 아닌 명령어만 정리."""
+    out = text
+    for _ in range(3):
+        updated = _FRAC_RE.sub(lambda m: _clean_tex_commands(m.group(0)), out)
+        updated = _SQRT_N_RE.sub(lambda m: _clean_tex_commands(m.group(0)), updated)
+        updated = _SQRT_RE.sub(lambda m: _clean_tex_commands(m.group(0)), updated)
+        if updated == out:
+            break
+        out = updated
+    for pat, repl in _BARE_TEX_COMPILED:
+        out = pat.sub(repl, out)
+    return out
+
+
+def _is_wrapped_in_single_parens(part: str) -> bool:
+    if not (part.startswith("(") and part.endswith(")")):
         return False
-    return (
-        any(ch.isspace() or ch in "+-×÷*/" for ch in part)
-        or any(tok in part for tok in ("\\frac", "\\dfrac", "\\tfrac"))
-    )
+    depth = 0
+    last_idx = len(part) - 1
+    for idx, ch in enumerate(part):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0 and idx < last_idx:
+                return False
+    return depth == 0
+
+
+def _needs_frac_parens(part: str) -> bool:
+    if _is_wrapped_in_single_parens(part):
+        return False
+    if any(tok in part for tok in ("\\frac", "\\dfrac", "\\tfrac")):
+        return True
+    depth = 0
+    for ch in part:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and (ch.isspace() or ch in "+-×÷·*/="):
+            return True
+    return False
 
 
 def _format_frac(num: str, den: str) -> str:
     n = num.strip()
     d = den.strip()
+    for pat, repl in _TEX_COMPILED:
+        n = pat.sub(repl, n)
+        d = pat.sub(repl, d)
     if _needs_frac_parens(n):
         n = f"({n})"
     if _needs_frac_parens(d):
@@ -155,7 +224,7 @@ def _is_math_dollar_inner(inner: str) -> bool:
     """통화 표기($100 to $200, $540,000)는 보존하고 실제 LaTeX 수식만 판별."""
     if not inner or inner != inner.strip():
         return False
-    if inner.endswith(("+", "-", ",")):
+    if inner.endswith(("+", "-", ",", "±", "×", "÷", "*", "/")):
         return False
     if "\\" in inner:
         return True
@@ -163,22 +232,48 @@ def _is_math_dollar_inner(inner: str) -> bool:
     if first.isdigit():
         if "=" in inner:
             return True
-        if re.match(r"^\d[\d,.]*(?:/[A-Za-z]+)?\s+", inner):
+        if re.match(r"^\d[\d,.]*(?:/[A-Za-z]+)?\s+[A-Za-z]", inner):
             return False
-        return any(op in inner for op in ("=", "^", "_", "×", "÷", "±", "≈", "≤", "≥", "≠"))
+        return any(
+            op in inner
+            for op in (
+                "=",
+                "+",
+                "-",
+                "*",
+                "/",
+                "^",
+                "_",
+                "×",
+                "÷",
+                "±",
+                "≈",
+                "≤",
+                "≥",
+                "≠",
+            )
+        )
     return True
 
 
 def _sanitize_non_code_segment(segment: str) -> str:
     """백틱 인라인 코드가 아닌 평문 조각의 LaTeX 구분자와 명령어를 제거."""
-    out = _DISPLAY_DOLLAR_RE.sub(lambda m: _clean_tex_commands(m.group(1).strip()), segment)
-    out = _DISPLAY_BRACKET_RE.sub(lambda m: _clean_tex_commands(m.group(1).strip()), out)
+    out = _DISPLAY_DOLLAR_RE.sub(
+        lambda m: _clean_tex_commands(m.group(1).strip()), segment
+    )
+    out = _DISPLAY_BRACKET_RE.sub(
+        lambda m: _clean_tex_commands(m.group(1).strip()), out
+    )
     out = _INLINE_PAREN_RE.sub(lambda m: _clean_tex_commands(m.group(1).strip()), out)
     out = _SINGLE_DOLLAR_RE.sub(
-        lambda m: _clean_tex_commands(m.group(1)) if _is_math_dollar_inner(m.group(1)) else m.group(0),
+        lambda m: (
+            _clean_tex_commands(m.group(1))
+            if _is_math_dollar_inner(m.group(1))
+            else m.group(0)
+        ),
         out,
     )
-    return _clean_tex_commands(out)
+    return _clean_bare_tex_commands(out)
 
 
 def _split_inline_code(line: str) -> list[tuple[bool, str]]:
@@ -243,8 +338,17 @@ class _LineMathSanitizer:
         self._buf = ""
         self._fence_char: str | None = None
         self._fence_len = 0
+        self._fence_quote_depth = 0
         self._display_buf: list[str] | None = None
         self._display_close: str | None = None
+
+    def reset(self) -> None:
+        self._buf = ""
+        self._fence_char = None
+        self._fence_len = 0
+        self._fence_quote_depth = 0
+        self._display_buf = None
+        self._display_close = None
 
     def feed(self, token: str) -> str:
         if not token:
@@ -260,34 +364,59 @@ class _LineMathSanitizer:
 
     def feed_line(self, line: str) -> str:
         body = line[:-1] if line.endswith("\n") else line
-        fence_match = _FENCE_OPEN_RE.match(body)
         if self._fence_char is not None:
-            if fence_match:
-                marker = fence_match.group(1)
-                if marker[0] == self._fence_char and len(marker) >= self._fence_len and body.strip() == marker:
-                    self._fence_char = None
-                    self._fence_len = 0
-            return line
+            quote_match = _QUOTE_PREFIX_RE.match(body)
+            current_depth = quote_match.group(0).count(">") if quote_match else 0
+            if current_depth < self._fence_quote_depth:
+                self._fence_char = None
+                self._fence_len = 0
+                self._fence_quote_depth = 0
+            else:
+                remainder = re.sub(
+                    r"^(?: {0,3}> ?){" + str(self._fence_quote_depth) + r"}",
+                    "",
+                    body,
+                    count=1,
+                )
+                close_match = _FENCE_CLOSE_RE.match(remainder)
+                if close_match:
+                    close_marker = close_match.group(1)
+                    if (
+                        close_marker[0] == self._fence_char
+                        and len(close_marker) >= self._fence_len
+                    ):
+                        self._fence_char = None
+                        self._fence_len = 0
+                        self._fence_quote_depth = 0
+                return line
         if self._display_buf is not None:
             self._display_buf.append(line)
-            if (self._display_close and self._display_close in body) or len(self._display_buf) >= 40:
+            if (self._display_close and self._display_close in body) or len(
+                self._display_buf
+            ) >= 40:
                 joined = "".join(self._display_buf)
                 self._display_buf = None
                 self._display_close = None
                 return _sanitize_non_code_segment(joined)
             return ""
+        fence_match = _FENCE_LINE_RE.match(body)
         if fence_match:
-            marker = fence_match.group(1)
-            self._fence_char = marker[0]
-            self._fence_len = len(marker)
-            return line
+            marker = fence_match.group(3)
+            rest = fence_match.group(4)
+            if not (marker[0] == "`" and "`" in rest):
+                self._fence_char = marker[0]
+                self._fence_len = len(marker)
+                self._fence_quote_depth = fence_match.group(1).count(">")
+                return line
 
-        stripped = body.strip()
-        if stripped.count("$$") % 2 == 1:
+        non_code = "".join(
+            seg for is_code, seg in _split_inline_code(body) if not is_code
+        )
+        if non_code.count("$$") % 2 == 1:
             self._display_buf = [line]
             self._display_close = "$$"
             return ""
-        if r"\[" in body and r"\]" not in body.split(r"\[", 1)[1]:
+        if r"\[" in non_code and r"\]" not in non_code.split(r"\[", 1)[1]:
             self._display_buf = [line]
             self._display_close = r"\]"
             return ""
@@ -296,18 +425,17 @@ class _LineMathSanitizer:
 
     def flush(self) -> str:
         out: list[str] = []
+        if self._buf:
+            rem = self._buf
+            self._buf = ""
+            processed = self.feed_line(rem)
+            if processed:
+                out.append(processed)
         if self._display_buf is not None:
             joined = "".join(self._display_buf)
             self._display_buf = None
             self._display_close = None
             out.append(_sanitize_non_code_segment(joined))
-        if self._buf:
-            rem = self._buf
-            self._buf = ""
-            if self._fence_char is not None:
-                out.append(rem)
-            else:
-                out.append(self._sanitize_plain_line(rem))
         return "".join(out)
 
     @staticmethod
@@ -368,7 +496,9 @@ class AnswerGenerator:
         if self._runner is None:
             raise PipelineError(ErrorCode.CONFIGURATION_ERROR, ErrorStage.ANSWER)
         system_prompt = self._system_prompt()
-        answer_input = f"[Question]\n{question.strip()}\n\n[Memo]\n{memo.strip() or 'None'}"
+        answer_input = (
+            f"[Question]\n{question.strip()}\n\n[Memo]\n{memo.strip() or 'None'}"
+        )
         high_risk_length = _is_oversized_or_repetitive(question, memo)
 
         # 2. 작업 스레드가 받은 토큰을 큐에 넣고, 끝나면 None과 실패 정보를 넣음
@@ -376,13 +506,23 @@ class AnswerGenerator:
         failure: list[BaseException] = []
         runner = self._runner
 
-        def emit_sanitized(raw_chunk: str, san: _LineMathSanitizer) -> None:
-            cleaned = san.feed(raw_chunk)
-            if cleaned:
-                tokens.put(cleaned)
-
         def work() -> None:
             san = _LineMathSanitizer()
+            emitted = False
+
+            def emit_sanitized(raw_chunk: str) -> None:
+                nonlocal emitted
+                cleaned = san.feed(raw_chunk)
+                if cleaned:
+                    emitted = True
+                    tokens.put(cleaned)
+
+            def has_emitted_output() -> bool:
+                return emitted
+
+            def on_tok(chunk: str) -> None:
+                emit_sanitized(chunk)
+
             try:
                 if high_risk_length:
                     budget_prompt = system_prompt + _COMPACT_BUDGET_SUFFIX
@@ -392,6 +532,7 @@ class AnswerGenerator:
                         run_id=run_id,
                         on_token=None,
                         stage=ErrorStage.ANSWER,
+                        max_attempts=1,
                     )
                     if reason == "stopped":
                         return
@@ -403,6 +544,7 @@ class AnswerGenerator:
                             run_id=run_id,
                             on_token=None,
                             stage=ErrorStage.ANSWER,
+                            max_attempts=1,
                         )
                         if reason == "stopped":
                             return
@@ -414,28 +556,29 @@ class AnswerGenerator:
                         tokens.put(sanitized)
                     return
 
-                on_tok: Callable[[str], None] = lambda chunk: emit_sanitized(chunk, san)
                 text, ok, _, _, reason = runner.manual_request(
                     answer_input,
                     system_prompt,
                     run_id=run_id,
                     on_token=on_tok,
                     stage=ErrorStage.ANSWER,
+                    has_emitted=has_emitted_output,
+                    on_retry=san.reset,
                 )
                 if reason == "stopped":
-                    tail = san.flush()
-                    if tail:
-                        tokens.put(tail)
                     return  # 중지는 Main이 처리. 부분 답변은 이미 내보낸 토큰으로 보존
-                tail = san.flush()
-                if tail:
-                    tokens.put(tail)
                 if not ok or not text.strip():
                     failure.append(model_failure(reason, ErrorStage.ANSWER))
             except BaseException as exc:  # 스레드 밖의 호출자에게 그대로 전달
                 failure.append(exc)
             finally:
-                tokens.put(None)
+                try:
+                    if not high_risk_length:
+                        tail = san.flush()
+                        if tail:
+                            tokens.put(tail)
+                finally:
+                    tokens.put(None)
 
         Thread(target=work, daemon=True).start()
         return self._stream(tokens, failure)

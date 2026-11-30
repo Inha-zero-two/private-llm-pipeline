@@ -15,23 +15,52 @@ if TYPE_CHECKING:
 
 CHUNK_SIZE = 8
 _CJK_RE = re.compile(r"[\uAC00-\uD7A3\u3130-\u318F\u4E00-\u9FFF\u3040-\u30FF]")
+_HANGUL_2_RE = re.compile(r"^[\uAC00-\uD7A3]{2}$")
+_PERSON_PARTICLE_RE = r"(?:에게|한테|씨)(?![\uAC00-\uD7A3])"
+_DIGIT_SEPARATOR_ONLY_RE = re.compile(r"^[\d\s\-().+]+$")
 
 
-def _deterministic_match(value: str, request_text: str) -> bool:
+def _deterministic_match(
+    value: str, request_text: str, category: int | None = None
+) -> bool:
     """결정론적 원문 부분·경계 일치 여부 검사. 오탐 방지를 위해 보수적 기준만 허용."""
     v = value.strip()
     if not v:
         return False
     if _CJK_RE.search(v):
-        return len(v) >= 2 and v.casefold() in request_text.casefold()
+        if len(v) < 2:
+            return False
+        if len(v) == 2 and _HANGUL_2_RE.match(v):
+            if category == 0:
+                return bool(
+                    re.search(
+                        r"(?<![\uAC00-\uD7A3])" + re.escape(v) + _PERSON_PARTICLE_RE,
+                        request_text,
+                    )
+                )
+            return bool(
+                re.search(
+                    r"(?<![\uAC00-\uD7A3])" + re.escape(v),
+                    request_text,
+                    re.IGNORECASE,
+                )
+            )
+        return v.casefold() in request_text.casefold()
     if len(v) >= 4:
         pre = r"(?<![A-Za-z0-9])" if v[0].isalnum() else ""
         suf = r"(?![A-Za-z0-9])" if v[-1].isalnum() else ""
         if re.search(pre + re.escape(v) + suf, request_text, re.IGNORECASE):
             return True
-        digits = re.sub(r"\D", "", v)
-        if len(digits) >= 7 and digits in re.sub(r"\D", "", request_text):
-            return True
+        if _DIGIT_SEPARATOR_ONLY_RE.match(v):
+            digits = re.sub(r"\D", "", v)
+            if len(digits) >= 7:
+                digit_pattern = (
+                    r"(?<![A-Za-z0-9])"
+                    + r"[\s\-().]*".join(digits)
+                    + r"(?![A-Za-z0-9])"
+                )
+                if re.search(digit_pattern, request_text):
+                    return True
         return False
     if 2 <= len(v) <= 3 and (
         any(c.isdigit() for c in v) or (v.isalpha() and v.isupper())
@@ -90,9 +119,11 @@ class LeakGuard:
         hit_id_set: set[int] = set()
         remaining_items: list[PDItem] = []
         for item in target_items:
-            if _deterministic_match(item.text, request_text):
+            if _deterministic_match(item.text, request_text, category=item.category):
                 if item.pd_id is None:
-                    raise PipelineError(ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD)
+                    raise PipelineError(
+                        ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD
+                    )
                 hit_id_set.add(item.pd_id)
             else:
                 remaining_items.append(item)
@@ -113,7 +144,11 @@ class LeakGuard:
 
         ordered_hits: list[int] = []
         for item in target_items:
-            if item.pd_id is not None and item.pd_id in hit_id_set and item.pd_id not in ordered_hits:
+            if (
+                item.pd_id is not None
+                and item.pd_id in hit_id_set
+                and item.pd_id not in ordered_hits
+            ):
                 ordered_hits.append(item.pd_id)
 
         if ordered_hits:
@@ -124,7 +159,9 @@ class LeakGuard:
         """금지 항목에 0부터 번호만 붙여 목록을 만들고 요청문과 합침 ([<kind>] 충돌 제거)."""
         lines = [f"{idx}. {item.text}" for idx, item in enumerate(target_items)]
         return (
-            "[Forbidden List]\n" + "\n".join(lines) + f"\n\n[Request]\n{request_text.strip()}"
+            "[Forbidden List]\n"
+            + "\n".join(lines)
+            + f"\n\n[Request]\n{request_text.strip()}"
         )
 
     def to_guard_result(

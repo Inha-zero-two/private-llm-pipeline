@@ -22,6 +22,29 @@ COMPACTION_REMAINING_TOKENS = 5_000  # 남은 입력 공간이 이 값 이하이
 SUMMARY_MAX_TOKENS = 5_000  # 요약 요청의 생성 상한. 메모 저장 한도와는 별개다.
 
 
+def _shared_need_group(
+    answers: dict[str, list[str]],
+    order: list[str],
+    start_need: str,
+) -> list[str]:
+    """start_need와 비어 있지 않은 답변을 직간접적으로 공유하는 need 연결 요소를 order 순으로 반환한다."""
+    non_empty = {
+        need: {item for item in answers.get(need, ()) if item} for need in order
+    }
+    component = {start_need}
+    frontier = [start_need]
+    while frontier:
+        current = frontier.pop()
+        shared = non_empty.get(current, set())
+        if not shared:
+            continue
+        for candidate in order:
+            if candidate not in component and (non_empty[candidate] & shared):
+                component.add(candidate)
+                frontier.append(candidate)
+    return [need for need in order if need in component]
+
+
 @dataclass
 class Memo:
     """한 번의 실행에서 질문 맥락, 필요한 정보 목록, 수집한 답변을 보관한다."""
@@ -166,44 +189,61 @@ class MemoManager:
         order.extend(need for need in answers if need not in order)
         while remaining <= COMPACTION_REMAINING_TOKENS:
             before_round = remaining
+            visited: set[str] = set()
             for need in order:
-                items = answers[need]
-                if not items or self._unshrinkable.get(need) == tuple(items):
+                if need in visited:
                     continue
-                summary, reason = self._summarize(need, items)
-                if reason == "stopped":
-                    raise model_failure(reason, ErrorStage.MEMO_SUMMARY)
-                if summary is None:
-                    failure = model_failure(reason, ErrorStage.MEMO_SUMMARY)
-                    if isinstance(failure, PipelineError):
-                        last_failure = failure
-                        log_diagnostic(
-                            getattr(self._runner, "chat_manager", None),
-                            self._run_id,
-                            describe_error(failure),
-                            recovered=False,
-                        )
-                    self._unshrinkable[need] = tuple(items)
+                group = [
+                    g
+                    for g in _shared_need_group(answers, order, need)
+                    if g not in visited and answers[g]
+                ]
+                if not group:
+                    continue
+                visited.update(group)
+                if all(self._unshrinkable.get(g) == tuple(answers[g]) for g in group):
                     continue
 
-                candidate = {**answers, need: [summary]}
-                candidate_remaining = self._remaining_tokens(
-                    self._format_memo(candidate)
-                )
-                if candidate_remaining > remaining:
-                    answers, remaining = candidate, candidate_remaining
-                else:
-                    self._unshrinkable[need] = tuple(items)
-                if remaining > COMPACTION_REMAINING_TOKENS:
-                    self._blocked_candidate = None
-                    if last_failure is not None:
-                        log_diagnostic(
-                            getattr(self._runner, "chat_manager", None),
-                            self._run_id,
-                            describe_error(last_failure),
-                            recovered=True,
-                        )
-                    return answers
+                pending: dict[str, list[str]] = {}
+                attempted: list[tuple[str, tuple[str, ...]]] = []
+                for g in group:
+                    items = answers[g]
+                    if self._unshrinkable.get(g) == tuple(items):
+                        continue
+                    summary, reason = self._summarize(g, items)
+                    if reason == "stopped":
+                        raise model_failure(reason, ErrorStage.MEMO_SUMMARY)
+                    if summary is None:
+                        failure = self._record_summary_failure(reason)
+                        if failure is not None:
+                            last_failure = failure
+                        self._unshrinkable[g] = tuple(items)
+                        continue
+
+                    pending[g] = [summary]
+                    attempted.append((g, tuple(items)))
+                    candidate = {**answers, **pending}
+                    candidate_remaining = self._remaining_tokens(
+                        self._format_memo(candidate)
+                    )
+                    if candidate_remaining > remaining:
+                        answers, remaining = candidate, candidate_remaining
+                        pending.clear()
+                        attempted.clear()
+                        if remaining > COMPACTION_REMAINING_TOKENS:
+                            self._blocked_candidate = None
+                            if last_failure is not None:
+                                log_diagnostic(
+                                    getattr(self._runner, "chat_manager", None),
+                                    self._run_id,
+                                    describe_error(last_failure),
+                                    recovered=True,
+                                )
+                            return answers
+
+                if pending:
+                    for g, orig_items in attempted:
+                        self._unshrinkable[g] = orig_items
 
             if remaining == before_round:
                 self._blocked_candidate = original
@@ -217,6 +257,19 @@ class MemoManager:
                 )
 
         return answers
+
+    def _record_summary_failure(self, reason: str) -> PipelineError | None:
+        """요약 실패를 진단 로그로 기록하고 복구 여부 추적용 예외를 반환한다."""
+        failure = model_failure(reason, ErrorStage.MEMO_SUMMARY)
+        if not isinstance(failure, PipelineError):
+            return None
+        log_diagnostic(
+            getattr(self._runner, "chat_manager", None),
+            self._run_id,
+            describe_error(failure),
+            recovered=False,
+        )
+        return failure
 
     def read_all(self) -> str:
         """질문, 필요한 정보 목록, 답변을 읽기 쉬운 하나의 문자열로 반환한다."""

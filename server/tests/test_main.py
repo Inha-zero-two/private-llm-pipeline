@@ -619,8 +619,12 @@ def test_memo_manager_deduplicates_shared_answers_across_needs() -> None:
     manager.add_answer(["n1", "n2", "n3"], first_answer)
     memo_first = manager.read_all()
     assert memo_first.count(first_answer) == 1
-    assert "Need:\nn2\nContent:\n[Answer 1]\n(same as [Answer 1] under 'n1')" in memo_first
-    assert "Need:\nn3\nContent:\n[Answer 1]\n(same as [Answer 1] under 'n1')" in memo_first
+    assert (
+        "Need:\nn2\nContent:\n[Answer 1]\n(same as [Answer 1] under 'n1')" in memo_first
+    )
+    assert (
+        "Need:\nn3\nContent:\n[Answer 1]\n(same as [Answer 1] under 'n1')" in memo_first
+    )
 
     second_answer = "추가본문" * 100
     manager.add_answer(["n2", "n3"], second_answer)

@@ -19,7 +19,9 @@ HANGUL_RE = re.compile(r"[\uAC00-\uD7A3]")
 
 def test_judge_prompt_is_language_neutral_and_encodes_two_question_checklist() -> None:
     prompt = PromptManager().get_prompt(PromptIdx.JUDGE)
-    assert not HANGUL_RE.search(prompt), "JUDGE prompt must remain language-neutral (0 Hangul)"
+    assert not HANGUL_RE.search(prompt), (
+        "JUDGE prompt must remain language-neutral (0 Hangul)"
+    )
     for required_key in ('"enough"', '"needConsent"', '"consentItems"', '"needIdx"'):
         assert required_key in prompt
     assert "RULE 0" in prompt
@@ -46,7 +48,12 @@ def test_judge_parser_requires_all_four_fields() -> None:
 def test_planner_judge_filters_allowed_and_denied_consent_candidates() -> None:
     runner = Mock()
     runner.request.return_value = (
-        {"enough": False, "needConsent": True, "consentItems": [1, 2, 3, 2], "needIdx": [0]},
+        {
+            "enough": False,
+            "needConsent": True,
+            "consentItems": [1, 2, 3, 2],
+            "needIdx": [0],
+        },
         True,
         10,
         5,
@@ -54,9 +61,27 @@ def test_planner_judge_filters_allowed_and_denied_consent_candidates() -> None:
     )
     planner = Planner(runner)
     pd_table = [
-        {"pd_id": 1, "text": "Allowed Org", "category": 2, "allowed": True, "allowed_by": "user"},
-        {"pd_id": 2, "text": "Denied By User", "category": 2, "allowed": False, "allowed_by": "denied"},
-        {"pd_id": 3, "text": "Target Org", "category": 2, "allowed": False, "allowed_by": "none"},
+        {
+            "pd_id": 1,
+            "text": "Allowed Org",
+            "category": 2,
+            "allowed": True,
+            "allowed_by": "user",
+        },
+        {
+            "pd_id": 2,
+            "text": "Denied By User",
+            "category": 2,
+            "allowed": False,
+            "allowed_by": "denied",
+        },
+        {
+            "pd_id": 3,
+            "text": "Target Org",
+            "category": 2,
+            "allowed": False,
+            "allowed_by": "none",
+        },
     ]
     plan = planner.judge(
         "Question",

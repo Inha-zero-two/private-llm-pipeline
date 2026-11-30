@@ -34,23 +34,23 @@ WRITE의 수신자는 정보를 제공할 외부 전문가 모델이다. 사용�
 `write()`
 
 ```text
-[질문]           원문 질문
-[필요 정보]      - need 항목
-[메모]           지금까지 모은 답 (없으면 "없음")
-[허용된 개인정보] - 원문 (종류)
-[금지된 개인정보] - 원문 (종류)
+[Question]                원문 질문
+[Required Info]           - need 항목
+[Memo]                    지금까지 모은 답 (없으면 "None")
+[Allowed Personal Data]   - 원문 (종류) (없으면 "None")
+[Forbidden Personal Data] - 원문 (종류) (없으면 "None")
 ```
 
 `rewrite()`
 
 ```text
-[직전 요청문]     검사에 걸린 요청문
-[고칠 개인정보]   - hits에 해당하는 항목 원문 (종류)
-[필요 정보]       - need 항목
-[허용된 개인정보] - 원문 (종류)
+[Previous Request]      검사에 걸린 요청문
+[Personal Data to Fix]  - hits에 해당하는 항목 원문 (종류)
+[Required Info]         - need 항목
+[Allowed Personal Data] - 원문 (종류) (없으면 "None")
 ```
 
-종류 이름은 `CATEGORY_LABEL`(식별정보·민감정보·속성정보). 시스템 프롬프트는 `prompts.json`의 `WRITE`(3), `REWRITE`(4)이며 요청문 본문만 출력하게 함.
+종류 이름은 `LLM_CATEGORY_LABEL`(`identifier`, `sensitive`, `attribute`, `other`). 시스템 프롬프트는 `prompts.json`의 `WRITE`(3), `REWRITE`(4)이며 요청문 본문만 출력하게 함.
 
 ## Main 연결
 

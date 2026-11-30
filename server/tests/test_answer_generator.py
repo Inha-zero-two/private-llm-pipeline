@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from unittest.mock import Mock
 
 import pytest
 
 from app.data.prompt_manager import PromptManager
 from app.models.errors import ErrorCode, PipelineError
-from app.pipeline.answer_generator import AnswerGenerator, _LineMathSanitizer, sanitize_math_text
+from app.pipeline.answer_generator import (
+    AnswerGenerator,
+    _LineMathSanitizer,
+    sanitize_math_text,
+)
 from app.runtime.local_llm_runner import LocalLLMRunner
 
 
@@ -29,7 +34,7 @@ def test_sanitize_math_text_converts_latex_and_preserves_currency_and_code() -> 
     assert "TNF-α" in out
     assert "√(16) = 4" in out
     assert "v_0 ± 0.1" in out
-    assert "E = mc² ≈ 9 · 10^{16}" in out or "9 · 10" in out
+    assert "E = mc² ≈ 9 · 10^{16}" in out
     assert "$$" not in out
     assert "\\times" not in out.split("Inline code:")[0]
     assert "$540,000** | **$120,000" in out
@@ -105,13 +110,19 @@ def test_manual_request_streaming_does_not_repeat_on_length(
         def tokenize(self, text: bytes, **kwargs: object) -> list[int]:
             return list(range(len(text)))
 
-        def create_chat_completion(self, *, messages: list[dict[str, str]], **kwargs: object):
+        def create_chat_completion(
+            self, *, messages: list[dict[str, str]], **kwargs: object
+        ) -> Iterator[dict[str, object]]:
             nonlocal calls
             if messages[0]["content"] == "Answer briefly.":
-                yield {"choices": [{"delta": {"content": "OK"}, "finish_reason": "stop"}]}
+                yield {
+                    "choices": [{"delta": {"content": "OK"}, "finish_reason": "stop"}]
+                }
                 return
             calls += 1
-            yield {"choices": [{"delta": {"content": "chunk"}, "finish_reason": "length"}]}
+            yield {
+                "choices": [{"delta": {"content": "chunk"}, "finish_reason": "length"}]
+            }
 
         def close(self) -> None:
             pass
@@ -125,3 +136,248 @@ def test_manual_request_streaming_does_not_repeat_on_length(
     assert res[1] is False and res[-1] == "length_failed"
     assert calls == 1
     assert streamed == ["chunk"]
+
+
+def test_commonmark_code_fences_quotes_indentation_and_info_strings() -> None:
+    sample = (
+        "```foo`bar\n"
+        "$\\alpha$\n"
+        "> ```python\n"
+        "> $\\alpha$\n"
+        "> ```\n"
+        "$\\beta$\n"
+        "> ~~~\n"
+        "> $\\gamma$\n"
+        "$\\delta$\n"
+        "```\n"
+        "    ```\n"
+        "$\\epsilon$\n"
+        "```\n"
+        "$\\theta$\n"
+        "~~~~\n"
+        "~~~\n"
+        "```\n"
+        "$\\lambda$\n"
+        "~~~~\n"
+        "$\\omega$\n"
+    )
+    out = sanitize_math_text(sample)
+    lines = out.splitlines()
+    assert lines[1] == "α"
+    assert lines[3] == "> $\\alpha$"
+    assert lines[5] == "β"
+    assert lines[7] == "> $\\gamma$"
+    assert lines[8] == "δ"
+    assert lines[11] == "$\\epsilon$"
+    assert lines[13] == "θ"
+    assert lines[17] == "$\\lambda$"
+    assert lines[19] == "ω"
+
+
+def test_nth_root_formatting() -> None:
+    sample = "$\\sqrt[2]{x}$, $\\sqrt[3]{8}$, $\\sqrt[4]{16}$, $\\sqrt[5]{32}$, $\\sqrt[n]{y}$"
+    out = sanitize_math_text(sample)
+    assert out == "√(x), ∛(8), ∜(16), root(5, 32), root(n, y)"
+
+
+def test_fraction_denominator_tex_operators_and_balanced_parens() -> None:
+    sample = (
+        "$\\frac{a}{b\\cdot(c)}$, "
+        "$\\frac{a}{(b)+(c)}$, "
+        "$\\frac{a}{(b+c)}$, "
+        "$\\frac{a}{f(b+c)}$, "
+        "$\\frac{\\frac{a}{b}}{c + d}$"
+    )
+    out = sanitize_math_text(sample)
+    assert out == "a / (b·(c)), a / ((b)+(c)), a / (b+c), a / f(b+c), (a / b) / (c + d)"
+
+
+def test_adjacent_currency_preserved_and_digit_math_converted() -> None:
+    sample = (
+        "Math: $2+3$ and $0 + 41,666.67 + 145,833.33 = 187,500$원. "
+        "Currency: $100±$20, $100 to $200, $100-$200, $100/mo and $200/yr."
+    )
+    out = sanitize_math_text(sample)
+    assert "Math: 2+3 and 0 + 41,666.67 + 145,833.33 = 187,500원." in out
+    assert "$100±$20" in out
+    assert "$100 to $200" in out
+    assert "$100-$200" in out
+    assert "$100/mo and $200/yr" in out
+
+
+def test_preserves_windows_and_unc_backslash_paths() -> None:
+    sample = (
+        "Paths: C:\\alpha\\reports, path\\to\\file, \\\\server\\pi\\share. "
+        "Math: $\\alpha + \\beta$ and \\prod_{i=1}^{n} x_i."
+    )
+    out = sanitize_math_text(sample)
+    assert "C:\\alpha\\reports" in out
+    assert "path\\to\\file" in out
+    assert "\\\\server\\pi\\share" in out
+    assert "Math: α + β and ∏_{i=1}^{n} x_i." in out
+
+
+def test_inline_code_display_delimiters_do_not_open_display_math() -> None:
+    sample = (
+        "Use `$$` and `\\[` in docs, then $\\alpha + \\beta$.\nNext line $\\gamma$.\n"
+    )
+    out = sanitize_math_text(sample)
+    assert out == "Use `$$` and `\\[` in docs, then α + β.\nNext line γ.\n"
+
+
+def test_flush_closes_display_math_without_trailing_newline() -> None:
+    san = _LineMathSanitizer()
+    assert san.feed("$$\nE = mc^2\n") == ""
+    assert san.feed("$$") == ""
+    assert san.flush() == "E = mc²"
+    assert sanitize_math_text("$$\nE = mc^2\n$$") == "E = mc²"
+
+
+def test_high_risk_length_caps_manual_request_attempts() -> None:
+    runner = Mock()
+    runner.prompt_manager = PromptManager()
+    runner.manual_request.side_effect = [
+        ("", False, 1000, 5000, "length_failed"),
+        ("Compact summary.", True, 1000, 200, "stop"),
+    ]
+    gen = AnswerGenerator(runner)
+    out = "".join(gen.generate("Summarize", "x" * 13_000))
+    assert out == "Compact summary."
+    assert runner.manual_request.call_count == 2
+    assert runner.manual_request.call_args_list[0].kwargs["max_attempts"] == 1
+    assert runner.manual_request.call_args_list[1].kwargs["max_attempts"] == 1
+
+
+def test_manual_request_rejects_invalid_max_attempts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class OkModel:
+        def tokenize(self, text: bytes, **kwargs: object) -> list[int]:
+            return list(range(len(text)))
+
+        def create_chat_completion(
+            self, *, messages: list[dict[str, str]], **kwargs: object
+        ) -> Iterator[dict[str, object]]:
+            yield {"choices": [{"delta": {"content": "OK"}, "finish_reason": "stop"}]}
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(
+        "src.localLLM_API_proxy.llama_wrapper.Llama", Mock(return_value=OkModel())
+    )
+    with LocalLLMRunner(prompt_manager=PromptManager()) as runner:
+        with pytest.raises(ValueError, match="max_attempts must be >= 1"):
+            runner.manual_request("q", "sys", max_attempts=0)
+
+
+def test_streaming_length_retries_only_before_line_emitted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = 0
+
+    class BufferedThenSuccessModel:
+        def tokenize(self, text: bytes, **kwargs: object) -> list[int]:
+            return list(range(len(text)))
+
+        def create_chat_completion(
+            self, *, messages: list[dict[str, str]], **kwargs: object
+        ) -> Iterator[dict[str, object]]:
+            nonlocal calls
+            if messages[0]["content"] == "Answer briefly.":
+                yield {
+                    "choices": [{"delta": {"content": "OK"}, "finish_reason": "stop"}]
+                }
+                return
+            calls += 1
+            if calls == 1:
+                yield {
+                    "choices": [
+                        {"delta": {"content": "stale "}, "finish_reason": "length"}
+                    ]
+                }
+                return
+            yield {
+                "choices": [
+                    {"delta": {"content": "fresh $\\alpha$"}, "finish_reason": "stop"}
+                ]
+            }
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(
+        "src.localLLM_API_proxy.llama_wrapper.Llama",
+        Mock(return_value=BufferedThenSuccessModel()),
+    )
+    with LocalLLMRunner(prompt_manager=PromptManager()) as runner:
+        out = "".join(AnswerGenerator(runner).generate("q", "memo"))
+    assert calls == 2
+    assert out == "fresh α"
+
+
+def test_streaming_length_does_not_retry_after_line_emitted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = 0
+
+    class EmittedThenLengthModel:
+        def tokenize(self, text: bytes, **kwargs: object) -> list[int]:
+            return list(range(len(text)))
+
+        def create_chat_completion(
+            self, *, messages: list[dict[str, str]], **kwargs: object
+        ) -> Iterator[dict[str, object]]:
+            nonlocal calls
+            if messages[0]["content"] == "Answer briefly.":
+                yield {
+                    "choices": [{"delta": {"content": "OK"}, "finish_reason": "stop"}]
+                }
+                return
+            calls += 1
+            yield {
+                "choices": [
+                    {
+                        "delta": {"content": "first line\ntail"},
+                        "finish_reason": "length",
+                    }
+                ]
+            }
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(
+        "src.localLLM_API_proxy.llama_wrapper.Llama",
+        Mock(return_value=EmittedThenLengthModel()),
+    )
+    collected: list[str] = []
+    with LocalLLMRunner(prompt_manager=PromptManager()) as runner:
+        gen = AnswerGenerator(runner).generate("q", "memo")
+        with pytest.raises(PipelineError) as caught:
+            for chunk in gen:
+                collected.append(chunk)
+    assert calls == 1
+    assert "".join(collected) == "first line\ntail"
+    assert caught.value.code == ErrorCode.MODEL_OUTPUT_LIMIT
+
+
+def test_streaming_exception_flushes_buffered_tokens_before_raising() -> None:
+    runner = Mock()
+    runner.prompt_manager = PromptManager()
+
+    def failing_request(
+        *args: object, **kwargs: object
+    ) -> tuple[str, bool, int, int, str]:
+        on_token = kwargs["on_token"]
+        assert callable(on_token)
+        on_token("partial $\\alpha$")
+        raise RuntimeError("stream boom")
+
+    runner.manual_request.side_effect = failing_request
+    collected: list[str] = []
+    gen = AnswerGenerator(runner).generate("q", "memo")
+    with pytest.raises(RuntimeError, match="stream boom"):
+        for chunk in gen:
+            collected.append(chunk)
+    assert "".join(collected) == "partial α"

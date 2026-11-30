@@ -254,6 +254,9 @@ class LocalLLMRunner:
         on_token: Callable[[str], None] | None = None,
         interruptible: bool = True,
         stage: ErrorStage = ErrorStage.PIPELINE,
+        max_attempts: int = MAX_ATTEMPTS,
+        has_emitted: Callable[[], bool] | None = None,
+        on_retry: Callable[[], None] | None = None,
     ) -> RequestResult:
         """직접 지정한 입력과 시스템 프롬프트로 응답 요청 후 답변 반환.
 
@@ -262,8 +265,10 @@ class LocalLLMRunner:
         run_id: 실행 ID. stop(run_id)로 중지할 요청은 같은 ID 전달 필요.
         log_call: 일반 요청 로그 함수 호출 여부. interruptible: stop으로 중지 가능 여부.
         대화 압축 시 두 설정 모두 False로 지정해 일반 로그를 생략하고 압축 완료까지 수신.
-        출력 상한(length)으로 끝나면 같은 입력으로 최대 3회 요청 후 length_failed 반환.
+        출력 상한(length)으로 끝나면 같은 입력으로 최대 max_attempts회 요청 후 length_failed 반환.
         """
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be >= 1")
         with self._request_scope(run_id, interruptible=interruptible) as stop_signal:
             if stop_signal.is_set() and (
                 interruptible or self._stop_event is not stop_signal
@@ -279,7 +284,7 @@ class LocalLLMRunner:
             input_tokens: int | None = 0
             output_tokens: int | None = 0
             last_output = ""
-            for attempt in range(1, MAX_ATTEMPTS + 1):
+            for attempt in range(1, max_attempts + 1):
                 output: list[str] = []
                 attempt_failure: str | None = None
                 started = monotonic()
@@ -345,9 +350,14 @@ class LocalLLMRunner:
                     return last_output, False, input_tokens, output_tokens, "stopped"
                 if result[4] != "length":
                     return result[0], result[1], input_tokens, output_tokens, result[4]
-                if on_token is not None and result[0]:
+                already_emitted = (
+                    has_emitted() if has_emitted is not None else bool(result[0])
+                )
+                if on_token is not None and already_emitted:
                     # 이미 스트림으로 토큰을 보낸 경우 재시도로 중복 본문이 이어 붙는 것을 방지
                     return "", False, input_tokens, output_tokens, "length_failed"
+                if attempt < max_attempts and on_retry is not None:
+                    on_retry()
             return "", False, input_tokens, output_tokens, "length_failed"
 
     def _generate(
