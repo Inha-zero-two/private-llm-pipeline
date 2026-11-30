@@ -189,7 +189,7 @@ class QualityStats(ApiModel):
 class RunStats(ApiModel):
     """API-12 실행 기록 통계. 모든 채팅의 실행을 합친다.
 
-    진행 중인 실행은 시간·종료 사유·단계 시간에서 뺀다.
+    진행 중인 실행은 시간·외부 질의 수·종료 사유·단계 시간에서 뺀다.
     """
 
     chats: int

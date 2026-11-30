@@ -43,8 +43,25 @@ export function StatsPanel({
               <button
                 key={value}
                 role="tab"
+                id={`stats-${value}-tab`}
                 aria-selected={tab === value}
+                aria-controls="stats-panel"
+                tabIndex={tab === value ? 0 : -1}
                 onClick={() => setTab(value)}
+                onKeyDown={(e) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+                  e.preventDefault()
+                  const next: StatsTab =
+                    e.key === 'Home'
+                      ? 'protection'
+                      : e.key === 'End'
+                        ? 'quality'
+                        : tab === 'protection'
+                          ? 'quality'
+                          : 'protection'
+                  setTab(next)
+                  document.getElementById(`stats-${next}-tab`)?.focus()
+                }}
               >
                 {label}
               </button>
@@ -61,9 +78,11 @@ export function StatsPanel({
                 : '불러오는 중'}
         </span>
       </header>
-      {!demo &&
-        stats &&
-        (tab === 'protection' ? <StatsBody stats={stats} /> : <QualityBody stats={stats} />)}
+      {!demo && stats && (
+        <div role="tabpanel" id="stats-panel" aria-labelledby={`stats-${tab}-tab`}>
+          {tab === 'protection' ? <StatsBody stats={stats} /> : <QualityBody stats={stats} />}
+        </div>
+      )}
     </section>
   )
 }
@@ -90,7 +109,7 @@ function StatsBody({ stats }: { stats: RunStats }) {
           <dd>
             {stats.frontierQueries}회
             {finished > 0 && (
-              <small>실행당 {(stats.frontierQueries / finished).toFixed(1)}회</small>
+              <small>종료된 실행당 {(stats.frontierQueries / finished).toFixed(1)}회</small>
             )}
           </dd>
         </div>

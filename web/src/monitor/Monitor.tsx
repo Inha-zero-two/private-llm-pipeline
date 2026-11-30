@@ -89,11 +89,13 @@ function MonitorRun({
   const averages = Object.fromEntries((stats?.stages ?? []).map((s) => [s.stage, s.avgMs]))
   const flowRef = useRef<HTMLDivElement>(null)
   // 전개도가 길어 잘리면 현재 단계를 보이는 곳으로 옮긴다.
+  // 동의 기록 탭에서 돌아올 때도 현재 단계를 다시 보여 준다.
   useEffect(() => {
+    if (tab !== 'pipeline') return
     flowRef.current
       ?.querySelector('[aria-current="step"]')
       ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [pipeline.current, pipeline.loops])
+  }, [pipeline.current, pipeline.loops, tab])
   const at =
     run?.endedAt ??
     (state.connection === 'reconnecting'
@@ -256,7 +258,11 @@ function MonitorRun({
               onSelect={choose}
               pending={pending}
               consents={records.length}
-              onConsents={() => setTab('consents')}
+              onConsents={() => {
+                // 누른 링크가 사라지므로 초점을 동의 기록 탭으로 옮긴다
+                setTab('consents')
+                document.getElementById('consents-tab')?.focus()
+              }}
               status={status}
               endLabel={log?.endReason ?? null}
               now={now}

@@ -602,14 +602,14 @@ data: {"code":"MODEL_RESPONSE_INVALID","stage":"JUDGE","message":"모델 응답�
 
 ### 응답 필드와 JSON 예시
 
-성공: `200 OK`, `application/json`. 평균은 값이 하나도 없으면 `null`이다. 시간·종료 사유·단계 시간은 종료된 실행만 센다.
+성공: `200 OK`, `application/json`. 평균은 값이 하나도 없으면 `null`이다. 시간·외부 질의 수·종료 사유·단계 시간은 종료된 실행만 센다. 오류로 끝난 실행은 오류 시각까지를 마지막 단계 시간으로 센다.
 
 | 이름 | 타입 | 설명 |
 | --- | --- | --- |
 | `chats` | integer | 실행 기록이 있는 채팅 수 |
 | `runs` / `running` | integer | 모든 채팅에서 저장된 실행(질문) 수 / 그중 진행 중인 수 |
 | `avgRunMs` | number 또는 null | 종료된 실행의 평균 `endedAt − startedAt`. 동의 대기 포함 |
-| `frontierQueries` / `frontierOk` | integer | 외부 질의 수 / 그중 성공 수 |
+| `frontierQueries` / `frontierOk` | integer | 종료된 실행의 외부 질의 수 / 그중 성공 수 |
 | `spentCost` | number | 파이프라인 외부 질의 누적 비용(달러). 비교 기능 비용은 제외 |
 | `regenerations` | integer | 누출 검사 뒤 요청문을 다시 쓴 횟수 합 |
 | `privacy.detected` | integer | 검출된 개인정보 항목 수 (`pd_items`) |

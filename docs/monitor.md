@@ -49,7 +49,7 @@
 
 `web/src/monitor/`에 창 간 전달(`bridge`), 읽기 전용 서버 구독(`client`), 이벤트 변환(`model`), 전개도 계산(`pipeline`), 통계 조회·표시(`stats`·`useStats`·`StatsPanel`), 데모 변환(`demo`), React 연결(`useMonitor`)과 화면을 둔다. `App.tsx`는 실행 시작·복원 시 ID를 전달하고 버튼을 제공한다. `/monitor`에서는 기존 앱을 마운트하지 않아 모델 비교나 실행 조작을 시작하지 않는다.
 
-통계용 API-12(`GET /api/stats`)를 추가했다. 그 밖의 API 주소는 추가하지 않았다. API-06의 화면용 기록 이벤트에 저장 시각 `createdAt`을 추가했고, `step.stage`로 처리 위치를 전달한다. 프론티어 호출은 저장된 `queryId`·회차를 가진 다음 두 이벤트로 보완한다.
+통계용 API-12(`GET /api/stats`)와 답변 평가용 API-13(`PUT`·`DELETE /api/runs/{runId}/rating`, [명세](screen-api-spec.md))을 추가했다. 그 밖의 API 주소는 추가하지 않았다. API-06의 화면용 기록 이벤트에 저장 시각 `createdAt`을 추가했고, `step.stage`로 처리 위치를 전달한다. 프론티어 호출은 저장된 `queryId`·회차를 가진 다음 두 이벤트로 보완한다.
 
 | 이벤트 | 필드 | 시점 |
 | --- | --- | --- |

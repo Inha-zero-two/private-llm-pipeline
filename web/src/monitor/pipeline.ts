@@ -75,7 +75,13 @@ export function buildPipeline(
   ) as Record<StageId, StageView>
   let current: StageId | null = null
   let enteredAt: string | null = null
-  let writes = 0
+  // 요청문 하나(WRITE 한 번)에 대한 누출 검사 횟수. 첫 검사 뒤의 검사만 재검사다.
+  let guardsThisWrite = 0
+  let rechecks = 0
+  const guard = () => {
+    guardsThisWrite += 1
+    if (guardsThisWrite > 1) rechecks += 1
+  }
   const leave = (at: string | null) => {
     if (!current) return
     const node = stages[current]
@@ -96,6 +102,7 @@ export function buildPipeline(
     // 재작성 뒤 누출 검사처럼 같은 단계가 다시 오면 머문 시간은 잇고 횟수만 센다.
     if (id === current) {
       stages[id].visits += 1
+      if (id === 'GUARD') guard()
       continue
     }
     leave(event.createdAt)
@@ -105,37 +112,34 @@ export function buildPipeline(
     node.visits += 1
     node.state = 'active'
     node.enteredAt = event.createdAt
-    if (id === 'WRITE') writes += 1
+    if (id === 'WRITE') guardsThisWrite = 0
+    if (id === 'GUARD') guard()
   }
 
   const finished = run?.status === 'finished'
   if (finished) {
+    // 종료 이벤트를 받지 못한 채 마지막 단계가 열려 있으면 종료 시각으로 닫는다.
+    // 종료 시각도 없으면 머문 시간을 알 수 없다(—).
+    if (current && stages[current].state === 'active') leave(run?.endedAt ?? null)
     const at = failed ? (stageOf(run?.errorStage) ?? current) : current
     if (at && (failed || run?.endReason === 'stopped')) {
       const node = stages[at]
       node.state = failed ? 'error' : 'stopped'
       if (!node.visits) node.visits = 1
     }
-    // 종료 이벤트를 받지 못한 채 마지막 단계가 열려 있으면 닫는다.
-    for (const node of Object.values(stages)) if (node.state === 'active') node.state = 'done'
     current = at ?? null
   } else if (current && current === 'CONSENT' && pendingConsent) {
     stages.CONSENT.state = 'waiting'
   }
-  return {
-    stages,
-    current,
-    loops: stages.JUDGE.visits,
-    rechecks: Math.max(0, stages.GUARD.visits - writes),
-  }
+  return { stages, current, loops: stages.JUDGE.visits, rechecks }
 }
 
-/** 진행 중 단계는 진입 시각부터 지금까지를 더한다. */
+/** 진행 중 단계는 진입 시각부터 지금까지를 더한다. 진입 시각을 모르면 알 수 없다(—). */
 export function stageElapsed(node: StageView, now: number): number | null {
   if (node.ms === null) return null
   if (node.state !== 'active' && node.state !== 'waiting') return node.ms
   const since = now - Date.parse(node.enteredAt ?? '')
-  return Number.isFinite(since) ? node.ms + Math.max(0, since) : node.ms
+  return Number.isFinite(since) ? node.ms + Math.max(0, since) : null
 }
 
 export function formatMs(ms: number | null): string {

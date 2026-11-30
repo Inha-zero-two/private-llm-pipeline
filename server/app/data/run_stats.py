@@ -10,6 +10,8 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
+from app.privacy.pd_detector import CATEGORY_LABEL
+
 # 화면 전개도와 같은 단계. 그림에 없는 오류 단계는 가까운 단계로 모은다.
 STAGES = (
     "DETECT",
@@ -73,7 +75,8 @@ def _stage_times(db: sqlite3.Connection) -> list[dict[str, Any]]:
         """
         SELECT e.runId, e.type, e.payload, e.createdAt
         FROM run_events e JOIN runs r ON r.runId = e.runId
-        WHERE r.status = 'finished' AND e.type IN ('step', 'done', 'run_error')
+        WHERE r.status = 'finished'
+          AND e.type IN ('step', 'done', 'error', 'run_error')
         ORDER BY e.runId, e.eventId
         """
     )
@@ -140,7 +143,11 @@ def collect_stats(db: sqlite3.Connection) -> dict[str, Any]:
         """
     ).fetchone()
     queries = db.execute(
-        "SELECT COUNT(*) AS total, COALESCE(SUM(status = 'ok'), 0) AS ok FROM frontier_queries"
+        """
+        SELECT COUNT(*) AS total, COALESCE(SUM(q.status = 'ok'), 0) AS ok
+        FROM frontier_queries q JOIN runs r ON r.runId = q.runId
+        WHERE r.status = 'finished'
+        """
     ).fetchone()
 
     # 개인정보: 한 번이라도 외부 질의에 공개가 허용된 항목과 끝까지 로컬에만 둔 항목
@@ -179,11 +186,12 @@ def collect_stats(db: sqlite3.Connection) -> dict[str, Any]:
             item = items.get(decision.get("pdId"))
             if not item:
                 continue
+            category = item.get("category", 3)
             entry = categories.setdefault(
-                item.get("category", 3),
+                category,
                 {
-                    "category": item.get("category", 3),
-                    "label": item.get("label", "기타"),
+                    "category": category,
+                    "label": CATEGORY_LABEL.get(category, CATEGORY_LABEL[3]),
                 },
             )
             entry["total"] = entry.get("total", 0) + 1

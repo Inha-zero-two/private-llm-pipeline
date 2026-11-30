@@ -317,3 +317,40 @@ test('stats fold small end reasons into other and format shares and costs', () =
   assert.equal(formatCost(0.0172239), '$0.0172')
   assert.equal(formatCost(1.234), '$1.23')
 })
+
+test('rechecks count only extra guard passes within the same request draft', () => {
+  // 요청문을 쓰는 도중 중지된 회차는 검사가 없어도 다른 회차의 재검사를 깎지 않는다
+  const view = buildPipeline(
+    [
+      step(1, 'WRITE', '도움 요청문 작성 중', 0),
+      step(2, 'GUARD', '누출 검사 중', 1),
+      step(3, 'GUARD', '누출 검사 중', 2),
+      step(4, 'FRONTIER', '외부 모델에 묻는 중 (1회차)', 3),
+      step(5, 'JUDGE', '답변 가능 여부 판단 중', 5),
+      step(6, 'WRITE', '도움 요청문 작성 중', 6),
+    ],
+    run({ status: 'finished', endReason: 'stopped', endedAt: '2026-11-26T00:00:09Z' }),
+    false,
+  )
+  assert.equal(view.rechecks, 1)
+  assert.equal(view.stages.WRITE.state, 'stopped')
+})
+
+test('a stage left open without a terminal event is closed at the run end time', () => {
+  const events = [
+    step(1, 'JUDGE', '답변 가능 여부 판단 중', 0),
+    step(2, 'ANSWER', '최종 답변 생성 중', 2),
+  ]
+  const closed = buildPipeline(
+    events,
+    run({ status: 'finished', endReason: 'info_enough', endedAt: '2026-11-26T00:00:07Z' }),
+    false,
+  )
+  assert.equal(closed.stages.ANSWER.state, 'done')
+  assert.equal(closed.stages.ANSWER.ms, 5000)
+  assert.equal(closed.stages.JUDGE.ms, 2000)
+  // 종료 시각도 모르면 머문 시간은 알 수 없다
+  const unknown = buildPipeline(events, run({ status: 'finished', endedAt: null }), false)
+  assert.equal(unknown.stages.ANSWER.ms, null)
+  assert.equal(stageElapsed({ ...closed.stages.JUDGE, state: 'active', enteredAt: null }, 0), null)
+})

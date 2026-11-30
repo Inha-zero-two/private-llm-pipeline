@@ -8,15 +8,24 @@ export function useStats(enabled: boolean, refreshKey: string) {
   useEffect(() => {
     if (!enabled) return
     const abort = new AbortController()
-    const load = () =>
-      fetchStats(abort.signal)
+    // 응답이 보낸 순서와 다르게 올 수 있으므로, 이미 반영한 요청보다 오래된 응답은 버린다.
+    let sent = 0
+    let applied = 0
+    const load = () => {
+      const id = ++sent
+      return fetchStats(abort.signal)
         .then((value) => {
+          if (id < applied) return
+          applied = id
           setStats(value)
           setFailed(false)
         })
         .catch(() => {
-          if (!abort.signal.aborted) setFailed(true)
+          if (abort.signal.aborted || id < applied) return
+          applied = id
+          setFailed(true)
         })
+    }
     void load()
     const timer = setInterval(load, 30_000)
     return () => {

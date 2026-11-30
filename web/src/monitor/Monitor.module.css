@@ -436,6 +436,11 @@
   font: 10px var(--mono);
   color: #e89a95;
 }
+.flowStack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .flowWaiting {
   color: #f0d79f;
 }
@@ -473,6 +478,9 @@
 }
 .rounds button[data-status='failed'] {
   border-color: #8a4548;
+}
+.rounds button[data-status='unknown'] i {
+  color: #edc982;
 }
 .rounds button[data-status='failed'] i {
   color: #ff8d87;

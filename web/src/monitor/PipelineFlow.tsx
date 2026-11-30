@@ -57,17 +57,38 @@ export function PipelineFlow({
   averages?: Partial<Record<StageId, number | null>>
 }) {
   const finished = run?.status === 'finished'
+  const roundLabel = (q: Query) =>
+    q.status === 'ok'
+      ? '수신'
+      : q.status === 'failed'
+        ? '실패'
+        : finished
+          ? '결과 불확실'
+          : '응답 대기'
+  // 오류·중지 안내와 단계 고유 정보(회차 버튼 등)를 함께 보여 준다.
   const detail = (id: StageId, node: StageView): ReactNode => {
-    if (node.state === 'error')
-      return (
+    const note =
+      node.state === 'error' ? (
         <span className={styles.flowError}>
           {run?.notice ?? '오류 상세 미제공'}
           <code>
             {run?.errorCode ?? '코드 미제공'} · {run?.errorStage ?? '단계 미제공'}
           </code>
         </span>
+      ) : node.state === 'stopped' ? (
+        '사용자가 이 단계에서 중지했습니다.'
+      ) : null
+    const body = stageBody(id, node)
+    if (note && body)
+      return (
+        <span className={styles.flowStack}>
+          {note}
+          {body}
+        </span>
       )
-    if (node.state === 'stopped') return '사용자가 이 단계에서 중지했습니다.'
+    return note ?? body
+  }
+  const stageBody = (id: StageId, node: StageView): ReactNode => {
     switch (id) {
       case 'JUDGE':
         if (finished && run?.endReason === 'info_enough') return '정보 충분 → 최종 답변으로'
@@ -98,13 +119,16 @@ export function PipelineFlow({
             {queries.map((q, index) => (
               <button
                 key={q.queryId}
-                data-status={q.status}
+                data-status={q.status === 'uncertain' && finished ? 'unknown' : q.status}
                 aria-pressed={index === selected}
-                title={`${q.round}회차 요청·응답 보기`}
+                aria-label={`${q.round}회차 · ${roundLabel(q)} · 요청과 응답 보기`}
+                title={`${q.round}회차 · ${roundLabel(q)}`}
                 onClick={() => onSelect(index)}
               >
                 {q.round}
-                <i>{q.status === 'ok' ? '✓' : q.status === 'failed' ? '✕' : '…'}</i>
+                <i aria-hidden="true">
+                  {q.status === 'ok' ? '✓' : q.status === 'failed' ? '✕' : finished ? '?' : '…'}
+                </i>
               </button>
             ))}
           </span>
