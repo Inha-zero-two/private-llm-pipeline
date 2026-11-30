@@ -142,6 +142,82 @@ class ConsentOut(ApiModel):
     responded_at: str | None
 
 
+class PrivacyStats(ApiModel):
+    detected: int
+    released_by_consent: int
+    released_by_setting: int
+    kept_local: int
+
+
+class ConsentCategoryStats(ApiModel):
+    category: int
+    label: str
+    allowed: int
+    total: int
+
+
+class ConsentStats(ApiModel):
+    requests: int
+    answered: int
+    cancelled: int
+    avg_response_ms: float | None
+    categories: list[ConsentCategoryStats]
+
+
+class OutcomeStats(ApiModel):
+    reason: str
+    count: int
+
+
+class StageStats(ApiModel):
+    stage: str
+    avg_ms: float | None
+    runs: int
+
+
+class ReasonStats(ApiModel):
+    reason: str
+    count: int
+
+
+class QualityStats(ApiModel):
+    rating_up: int
+    rating_down: int
+    down_reasons: list[ReasonStats]
+
+
+class RunStats(ApiModel):
+    """API-12 실행 기록 통계. 모든 채팅의 실행을 합친다.
+
+    진행 중인 실행은 시간·외부 질의 수·종료 사유·단계 시간에서 뺀다.
+    """
+
+    chats: int
+    runs: int
+    running: int
+    avg_run_ms: float | None
+    frontier_queries: int
+    frontier_ok: int
+    spent_cost: float
+    regenerations: int
+    privacy: PrivacyStats
+    consent: ConsentStats
+    outcomes: list[OutcomeStats]
+    stages: list[StageStats]
+    quality: QualityStats
+
+
+class RatingBody(ApiModel):
+    score: Literal[-1, 1]
+    reason: Literal["inaccurate", "incomplete", "irrelevant", "other"] | None = None
+
+
+class RatingOut(ApiModel):
+    score: Literal[-1, 1]
+    reason: str | None
+    updated_at: str
+
+
 class RunDetail(ApiModel):
     run_id: int
     chat_id: int
@@ -156,3 +232,4 @@ class RunDetail(ApiModel):
     ended_at: str | None
     frontier_queries: list[FrontierQueryOut]
     consents: list[ConsentOut]
+    rating: RatingOut | None = None

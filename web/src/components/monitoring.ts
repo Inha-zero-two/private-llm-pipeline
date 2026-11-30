@@ -11,7 +11,7 @@ export type RunMonitoring = {
   consents: ConsentRecord[]
 }
 
-const END_REASONS: Record<string, { status: string; label: string }> = {
+export const END_REASONS: Record<string, { status: string; label: string }> = {
   info_enough: { status: '완료', label: '정보 충분' },
   call_limit: { status: '제한 종료', label: '외부 질의 횟수 한도 도달' },
   regen_limit: { status: '제한 종료', label: '요청문 재생성 한도 도달' },

@@ -10,6 +10,8 @@ import {
 import { parseTarget } from '../src/monitor/bridge.ts'
 import { followMonitor } from '../src/monitor/client.ts'
 import { demoState } from '../src/monitor/demo.ts'
+import { buildPipeline, stageElapsed } from '../src/monitor/pipeline.ts'
+import { foldOutcomes, formatCost, percent } from '../src/monitor/stats.ts'
 
 const run = (patch = {}) => ({
   runId: 7,
@@ -222,4 +224,133 @@ test('separate monitor loads only its known run, distinguishes transport failure
   const count = received.length
   source.send('step', { label: 'old run' }, 5)
   assert.equal(received.length, count)
+})
+
+const step = (id, stage, label, second) => ({
+  id,
+  type: 'step',
+  text: label,
+  stage,
+  source: 'local',
+  createdAt: `2026-11-26T00:00:${String(second).padStart(2, '0')}Z`,
+})
+
+test('pipeline marks passed stages, the current stage, loop rounds and rechecks', () => {
+  const events = [
+    step(1, 'DETECT', '개인정보 검출 중', 0),
+    step(2, 'MATCH_RULES', '허용 설정 적용 중', 1),
+    step(3, 'NEEDS', '필요한 정보 정리 중', 2),
+    step(4, 'JUDGE', '답변 가능 여부 판단 중', 4),
+    step(5, 'WRITE', '도움 요청문 작성 중', 5),
+    step(6, 'GUARD', '누출 검사 중', 6),
+    step(7, 'GUARD', '누출 검사 중', 8),
+    step(8, 'FRONTIER', '외부 모델에 묻는 중 (1회차)', 9),
+    step(9, 'JUDGE', '답변 가능 여부 판단 중', 12),
+  ]
+  const view = buildPipeline(events, run(), false)
+  assert.equal(view.current, 'JUDGE')
+  assert.equal(view.stages.JUDGE.state, 'active')
+  assert.equal(view.stages.FRONTIER.state, 'done')
+  assert.equal(view.stages.FRONTIER.ms, 3000)
+  assert.equal(view.stages.GUARD.ms, 3000)
+  assert.equal(view.stages.CONSENT.state, 'idle')
+  assert.equal(view.loops, 2)
+  assert.equal(view.rechecks, 1)
+  assert.equal(stageElapsed(view.stages.JUDGE, Date.parse('2026-11-26T00:00:15Z')), 4000) // 1회차 1s + 진행 중 3s
+})
+
+test('pipeline shows consent waiting, then the error stage after a failure', () => {
+  const events = [
+    step(1, 'JUDGE', '답변 가능 여부 판단 중', 0),
+    step(2, 'CONSENT', '공개 동의를 기다리는 중', 1),
+  ]
+  assert.equal(buildPipeline(events, run(), true).stages.CONSENT.state, 'waiting')
+  const failed = buildPipeline(
+    [...events, step(3, 'WRITE', '도움 요청문 작성 중', 3)],
+    run({ status: 'finished', errorCode: 'MODEL_RESPONSE_INVALID', errorStage: 'REWRITE' }),
+    false,
+  )
+  assert.equal(failed.stages.WRITE.state, 'error')
+  assert.equal(failed.stages.CONSENT.state, 'done')
+  assert.equal(failed.current, 'WRITE')
+})
+
+test('pipeline marks the stopped stage and maps demo labels without a stage', () => {
+  const view = buildPipeline(
+    [
+      { ...step(1, undefined, '개인정보 검출 중', 0) },
+      { ...step(2, undefined, '외부 모델에 묻는 중 (1회차)', 2) },
+      { ...step(3, undefined, '임시 메모 정리 중', 3) },
+      {
+        id: 4,
+        type: 'done',
+        text: '실행 종료',
+        source: 'local',
+        createdAt: '2026-11-26T00:00:05Z',
+      },
+    ],
+    run({ status: 'finished', endReason: 'stopped' }),
+    false,
+  )
+  assert.equal(view.stages.DETECT.state, 'done')
+  assert.equal(view.stages.FRONTIER.state, 'stopped')
+  assert.equal(view.stages.FRONTIER.ms, 3000)
+})
+
+test('stats fold small end reasons into other and format shares and costs', () => {
+  const outcomes = [
+    { reason: 'call_limit', count: 1 },
+    { reason: 'info_enough', count: 10 },
+    { reason: 'regen_limit', count: 2 },
+    { reason: 'error', count: 1 },
+    { reason: 'stopped', count: 1 },
+  ]
+  assert.deepEqual(foldOutcomes(outcomes), [
+    { reason: 'info_enough', count: 10 },
+    { reason: 'regen_limit', count: 2 },
+    { reason: 'call_limit', count: 1 },
+    { reason: 'other', count: 2 },
+  ])
+  assert.equal(foldOutcomes(outcomes.slice(0, 4)).length, 4)
+  assert.equal(percent(13, 26), 50)
+  assert.equal(percent(1, 0), 0)
+  assert.equal(formatCost(0.0172239), '$0.0172')
+  assert.equal(formatCost(1.234), '$1.23')
+})
+
+test('rechecks count only extra guard passes within the same request draft', () => {
+  // 요청문을 쓰는 도중 중지된 회차는 검사가 없어도 다른 회차의 재검사를 깎지 않는다
+  const view = buildPipeline(
+    [
+      step(1, 'WRITE', '도움 요청문 작성 중', 0),
+      step(2, 'GUARD', '누출 검사 중', 1),
+      step(3, 'GUARD', '누출 검사 중', 2),
+      step(4, 'FRONTIER', '외부 모델에 묻는 중 (1회차)', 3),
+      step(5, 'JUDGE', '답변 가능 여부 판단 중', 5),
+      step(6, 'WRITE', '도움 요청문 작성 중', 6),
+    ],
+    run({ status: 'finished', endReason: 'stopped', endedAt: '2026-11-26T00:00:09Z' }),
+    false,
+  )
+  assert.equal(view.rechecks, 1)
+  assert.equal(view.stages.WRITE.state, 'stopped')
+})
+
+test('a stage left open without a terminal event is closed at the run end time', () => {
+  const events = [
+    step(1, 'JUDGE', '답변 가능 여부 판단 중', 0),
+    step(2, 'ANSWER', '최종 답변 생성 중', 2),
+  ]
+  const closed = buildPipeline(
+    events,
+    run({ status: 'finished', endReason: 'info_enough', endedAt: '2026-11-26T00:00:07Z' }),
+    false,
+  )
+  assert.equal(closed.stages.ANSWER.state, 'done')
+  assert.equal(closed.stages.ANSWER.ms, 5000)
+  assert.equal(closed.stages.JUDGE.ms, 2000)
+  // 종료 시각도 모르면 머문 시간은 알 수 없다
+  const unknown = buildPipeline(events, run({ status: 'finished', endedAt: null }), false)
+  assert.equal(unknown.stages.ANSWER.ms, null)
+  assert.equal(stageElapsed({ ...closed.stages.JUDGE, state: 'active', enteredAt: null }, 0), null)
 })

@@ -36,8 +36,11 @@ from app.api.schemas import (
     ConsentBody,
     ConsentReply,
     PrivacySetting,
+    RatingBody,
+    RatingOut,
     RunDetail,
     RunStarted,
+    RunStats,
     SendBody,
     SettingBody,
     SettingSaved,
@@ -342,6 +345,27 @@ def create_app(
     async def get_run_detail(run_id: int = Path(ge=1)) -> RunDetail:
         run = await db(pipeline.services.chat_manager.get_run, run_id)
         return RunDetail.model_validate(run.model_dump())
+
+    # API-13 답변 평가
+
+    @app.put("/api/runs/{run_id}/rating")
+    async def save_rating(body: RatingBody, run_id: int = Path(ge=1)) -> RatingOut:
+        rating = await db(
+            pipeline.services.chat_manager.set_rating, run_id, body.score, body.reason
+        )
+        return RatingOut.model_validate(rating.model_dump())
+
+    @app.delete("/api/runs/{run_id}/rating")
+    async def delete_rating(run_id: int = Path(ge=1)) -> Response:
+        await db(pipeline.services.chat_manager.clear_rating, run_id)
+        return Response(status_code=204)
+
+    # API-12 실행 기록 통계 (실행 모니터)
+
+    @app.get("/api/stats")
+    async def get_stats() -> RunStats:
+        stats = await db(pipeline.services.chat_manager.get_stats)
+        return RunStats.model_validate(stats)
 
     # API-09 · 10 공개 허용 설정
 

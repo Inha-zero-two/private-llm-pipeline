@@ -117,3 +117,15 @@ CREATE TABLE comparisons (
 );
 CREATE INDEX comparisons_history ON comparisons(chatId, kind, runId);
 PRAGMA user_version = 4;
+-- Ratings
+CREATE TABLE answer_ratings (
+    runId INTEGER PRIMARY KEY REFERENCES runs ON DELETE CASCADE,
+    score INTEGER NOT NULL CHECK(score IN (-1, 1)),
+    reason TEXT CHECK(
+        reason IS NULL OR reason IN ('inaccurate', 'incomplete', 'irrelevant', 'other')
+    ),
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL,
+    CHECK(score = -1 OR reason IS NULL)
+);
+PRAGMA user_version = 5;

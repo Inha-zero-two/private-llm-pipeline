@@ -1,4 +1,6 @@
 import { elapsedLabel } from '@/backend/elapsed'
+import { AnswerFeedback } from '@/feedback/AnswerFeedback'
+import type { Rating } from '@/feedback/types'
 import type { ConsentRecord, Turn as TurnData } from '@/types'
 import { InfoIcon, ShieldIcon } from './icons'
 import { Markdown } from './Markdown'
@@ -8,9 +10,11 @@ type Props = {
   turn: TurnData
   selected: boolean
   onSelect?: (runId: number) => void
+  /** 답변 평가. 데모에는 없다 */
+  onRate?: (runId: number, rating: Rating | null) => Promise<void>
 }
 
-export function Turn({ turn, selected, onSelect }: Props) {
+export function Turn({ turn, selected, onSelect, onRate }: Props) {
   const { runId } = turn
   return (
     <section className={styles.turn}>
@@ -57,6 +61,10 @@ export function Turn({ turn, selected, onSelect }: Props) {
         )}
 
         <ElapsedLine turn={turn} />
+
+        {onRate && !turn.running && !turn.errorCode && turn.answer && (
+          <AnswerFeedback turn={turn} onRate={onRate} />
+        )}
       </div>
     </section>
   )

@@ -16,6 +16,8 @@ import { openMonitor, publishDemo, publishTarget, readTarget } from '@/monitor/b
 import { PrivacyStatus } from '@/components/PrivacyStatus'
 import { ComparisonPanel } from '@/comparison/ComparisonPanel'
 import { useComparison } from '@/comparison/useComparison'
+import { feedbackApi } from '@/feedback/api'
+import type { Rating } from '@/feedback/types'
 import {
   COMPARISON_HERO,
   COMPARISON_HINT,
@@ -243,6 +245,20 @@ export default function App() {
   const running = runningChatId !== null && runningChatId === currentChatId
   const sending = sendState(currentChatId, runningChatId, comparison.running)
   const shownTurn = turnToShow(current?.turns ?? [], selectedRunId)
+
+  // 평가 결과를 그 질문에 반영한다 (서버에 저장한 뒤)
+  const patchRun = (chatId: string, runId: number, patch: Partial<Turn>) =>
+    updateChat(chatId, (c) => ({
+      ...c,
+      turns: c.turns.map((t) => (t.runId === runId ? { ...t, ...patch } : t)),
+    }))
+  const rate = async (runId: number, rating: Rating | null) => {
+    const chatId = currentChatId
+    if (chatId === null) return
+    if (rating) await feedbackApi.rate(runId, rating)
+    else await feedbackApi.clearRating(runId)
+    patchRun(chatId, runId, { rating })
+  }
   // 응답을 기다리는 사이 다른 채팅을 열었으면 그 채팅에는 되돌리지 않는다
   const rejectedHere = rejected?.chatId === currentChatId ? rejected : null
   // 비교 때문에 막힌 안내는 그 비교가 끝나면 지운다
@@ -368,6 +384,7 @@ export default function App() {
                 turns={current.turns}
                 selectedRunId={comparison.enabled ? shownTurn?.runId : undefined}
                 onSelect={comparison.enabled ? setSelectedRunId : undefined}
+                onRate={backend.name === 'remote' ? rate : undefined}
               />
               {composer}
             </>

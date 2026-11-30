@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import type { Rating } from '@/feedback/types'
 import type { Turn as TurnData } from '@/types'
 import { Turn } from './Turn'
 import styles from './Conversation.module.css'
@@ -12,9 +13,10 @@ type Props = {
   selectedRunId?: number
   /** 질문을 눌러 비교 패널에 보여 준다. 없으면 누를 수 없다 */
   onSelect?: (runId: number) => void
+  onRate?: (runId: number, rating: Rating | null) => Promise<void>
 }
 
-export function Conversation({ turns, selectedRunId, onSelect }: Props) {
+export function Conversation({ turns, selectedRunId, onSelect, onRate }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
   const prevCount = useRef(0)
@@ -44,6 +46,7 @@ export function Conversation({ turns, selectedRunId, onSelect }: Props) {
             turn={t}
             selected={selectedRunId !== undefined && t.runId === selectedRunId}
             onSelect={onSelect}
+            onRate={onRate}
           />
         ))}
       </div>

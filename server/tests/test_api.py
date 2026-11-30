@@ -457,6 +457,116 @@ def test_consent_partial_allow_masks_denied_item(make_client: Any) -> None:
     assert len(detail["consents"]) == 1
 
 
+def test_stats_summarize_privacy_consent_outcomes_and_stage_times(
+    make_client: Any,
+) -> None:
+    client, _, _ = make_client({})
+    empty = client.get("/api/stats").json()
+    assert (empty["chats"], empty["runs"], empty["avgRunMs"]) == (0, 0, None)
+    assert empty["outcomes"] == []
+    assert empty["quality"] == {
+        "ratingUp": 0,
+        "ratingDown": 0,
+        "downReasons": [],
+    }
+    assert empty["privacy"] == {
+        "detected": 0,
+        "releasedByConsent": 0,
+        "releasedBySetting": 0,
+        "keptLocal": 0,
+    }
+
+    outputs = {
+        **CONSENT_RUN,
+        "JUDGE": [JUDGE_ASK_BOTH, JUDGE_ASK_NOTHING, JUDGE_ENOUGH],
+        "INTERPRET_CONSENT": [
+            '{"decisions": [{"pdId": 1, "allow": true}, {"pdId": 2, "allow": false}]}'
+        ],
+    }
+    client, _, _ = make_client(outputs)
+    _, run_id = start(client)
+    consent = pending_consent(client, run_id)
+    answer(client, run_id, consent["consentId"], "나이는 공개하고 직장은 빼줘")
+    wait_finished(client, run_id)
+
+    stats = client.get("/api/stats").json()
+    assert (stats["chats"], stats["runs"], stats["running"]) == (1, 1, 0)
+    assert stats["frontierQueries"] == 1
+    assert stats["avgRunMs"] >= 0
+    # 나이만 동의로 공개, 직장은 끝까지 로컬에만 남았다
+    assert stats["privacy"] == {
+        "detected": 2,
+        "releasedByConsent": 1,
+        "releasedBySetting": 0,
+        "keptLocal": 1,
+    }
+    assert stats["consent"]["requests"] == stats["consent"]["answered"] == 1
+    assert stats["consent"]["categories"] == [
+        {"category": 2, "label": "속성정보", "allowed": 1, "total": 2}
+    ]
+    assert stats["outcomes"] == [{"reason": "info_enough", "count": 1}]
+    stages = {s["stage"]: s for s in stats["stages"]}
+    assert list(stages) == [
+        "DETECT",
+        "MATCH_RULES",
+        "NEEDS",
+        "JUDGE",
+        "CONSENT",
+        "WRITE",
+        "GUARD",
+        "FRONTIER",
+        "ANSWER",
+    ]
+    assert all(stages[s]["runs"] == 1 for s in stages)
+    assert all(stages[s]["avgMs"] >= 0 for s in stages)
+
+
+def test_answer_rating_is_saved_changed_cleared_and_counted(
+    make_client: Any,
+) -> None:
+    outputs = {
+        **CONSENT_RUN,
+        "JUDGE": [JUDGE_ASK_BOTH, JUDGE_ASK_NOTHING, JUDGE_ENOUGH],
+        "INTERPRET_CONSENT": [
+            '{"decisions": [{"pdId": 1, "allow": true}, {"pdId": 2, "allow": false}]}'
+        ],
+    }
+    client, _, _ = make_client(outputs)
+    _, run_id = start(client)
+    consent = pending_consent(client, run_id)
+
+    # 답변이 나오기 전에는 평가할 수 없다
+    early = client.put(f"/api/runs/{run_id}/rating", json={"score": 1})
+    assert (early.status_code, early.json()["code"]) == (409, "RUN_NOT_RATABLE")
+    missing = client.put("/api/runs/999/rating", json={"score": 1})
+    assert missing.status_code == 404
+
+    answer(client, run_id, consent["consentId"], "나이는 공개하고 직장은 빼줘")
+    wait_finished(client, run_id)
+    assert client.get(f"/api/runs/{run_id}").json()["rating"] is None
+
+    down = client.put(
+        f"/api/runs/{run_id}/rating", json={"score": -1, "reason": "incomplete"}
+    )
+    assert down.status_code == 200
+    assert (down.json()["score"], down.json()["reason"]) == (-1, "incomplete")
+    # 👍으로 바꾸면 👎 사유는 지운다
+    up = client.put(
+        f"/api/runs/{run_id}/rating", json={"score": 1, "reason": "incomplete"}
+    )
+    assert (up.json()["score"], up.json()["reason"]) == (1, None)
+    assert client.get(f"/api/runs/{run_id}").json()["rating"]["score"] == 1
+    bad = client.put(f"/api/runs/{run_id}/rating", json={"score": 0})
+    assert bad.status_code == 422
+
+    quality = client.get("/api/stats").json()["quality"]
+    assert (quality["ratingUp"], quality["ratingDown"]) == (1, 0)
+
+    assert client.delete(f"/api/runs/{run_id}/rating").status_code == 204
+    assert client.get(f"/api/runs/{run_id}").json()["rating"] is None
+    assert client.get("/api/stats").json()["quality"]["ratingUp"] == 0
+
+
 def test_quick_deny_all_sends_only_generalized_request(make_client: Any) -> None:
     safe_request = "직장인의 일반적인 이직 준비 방법을 알려 주세요."
     client, model, gateway = make_client(

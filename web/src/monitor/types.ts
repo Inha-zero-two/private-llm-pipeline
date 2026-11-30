@@ -46,6 +46,8 @@ export type MonitorEvent = {
   source: 'local' | 'external'
   text: string
   round?: number
+  /** step 이벤트의 처리 위치(ErrorStage) */
+  stage?: string
 }
 
 export type MonitorState = {

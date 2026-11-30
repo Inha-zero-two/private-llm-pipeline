@@ -11,6 +11,7 @@ import type {
   Rule,
   Turn,
 } from '@/types'
+import type { Rating } from '../feedback/types.ts'
 import { pipelineElapsed } from './elapsed.ts'
 import { ApiError, type Backend, type RunHandle, type RunHandlers } from './types.ts'
 
@@ -41,6 +42,7 @@ type ApiRunDetail = {
   startedAt?: string
   endedAt?: string | null
   frontierQueries: { round: number; request: string; answer: string | null }[]
+  rating?: Rating | null
   consents: {
     createdAt?: string
     respondedAt?: string | null
@@ -301,6 +303,7 @@ async function loadTurns(chatId: string): Promise<Turn[]> {
       errorCode: run && !running ? run.errorCode : null,
       errorStage: run && !running ? (run.errorStage ?? null) : null,
       elapsed: run && !running ? pipelineElapsed(run) : null,
+      rating: run?.rating ?? null,
     })
   }
   return turns
