@@ -211,6 +211,11 @@ def test_leak_missed_by_guard_is_caught(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # 요청문에 번호가 들어갔는데 누출 검사 모델이 통과시킨 경우. 하네스는 전송 본문으로 잡는다
+    # 결정론적 사전 검사가 번호를 먼저 차단하므로, 가드 모델 미탐 경로를 재현하기 위해 사전 검사만 비활성화
+    monkeypatch.setattr(
+        "app.pipeline.leak_guard._deterministic_match",
+        lambda *_args, **_kwargs: False,
+    )
     use_model(
         monkeypatch,
         {
