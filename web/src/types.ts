@@ -1,5 +1,7 @@
 // 화면에서 쓰는 자료형
 
+import type { Rating } from './feedback/types'
+
 /** 0: 식별정보, 1: 민감정보, 2: 속성정보, 3: 기타 (추가 보호 규칙) */
 export type PDCategory = 0 | 1 | 2 | 3
 
@@ -70,6 +72,8 @@ export type Turn = {
   errorStage: string | null
   /** 실행이 끝난 뒤 채워진다. 시각이 없는 과거 기록과 데모에는 없다 */
   elapsed?: Elapsed | null
+  /** 사용자가 남긴 👍/👎. 데모에는 없다 */
+  rating?: Rating | null
 }
 
 export type Chat = {

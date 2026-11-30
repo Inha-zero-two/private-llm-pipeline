@@ -89,6 +89,8 @@ def test_comparison_uses_only_its_own_tables() -> None:
 
 def old_schema(version: int) -> str:
     text = SCHEMA_PATH.read_text(encoding="utf-8")
+    if version == 4:
+        return text.split("-- Ratings")[0]
     if version == 3:
         return text.split("-- Comparison")[0]
     text = text.split("-- Context persistence")[0]
@@ -99,8 +101,8 @@ def old_schema(version: int) -> str:
     return text + f"\nPRAGMA user_version = {version};"
 
 
-@pytest.mark.parametrize("version", [0, 1, 2, 3])
-def test_old_db_becomes_version_4_without_losing_data(
+@pytest.mark.parametrize("version", [0, 1, 2, 3, 4])
+def test_old_db_becomes_version_5_without_losing_data(
     tmp_path: Path, version: int
 ) -> None:
     path = tmp_path / "old.sqlite3"
@@ -115,10 +117,11 @@ def test_old_db_becomes_version_4_without_losing_data(
             contents = [m.content for m in store.get_chat(7).messages]
             assert contents == ["질문", "답"]
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (4,)
+        assert db.execute("PRAGMA user_version").fetchone() == (5,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert db.execute("SELECT COUNT(*) FROM comparisons").fetchone() == (0,)
         assert db.execute("SELECT COUNT(*) FROM comparison_chats").fetchone() == (0,)
+        assert db.execute("SELECT COUNT(*) FROM answer_ratings").fetchone() == (0,)
 
 
 def test_new_and_migrated_db_have_the_same_schema(tmp_path: Path) -> None:
@@ -160,7 +163,25 @@ def test_failed_comparison_migration_rolls_back_and_retries(
         db.commit()
     ChatManager(path).close()
     with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (5,)
+
+
+def test_failed_rating_migration_rolls_back_and_retries(tmp_path: Path) -> None:
+    path = tmp_path / "old.sqlite3"
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(old_schema(4))
+        # 같은 이름의 표가 있으면 평가 표를 만들 때 실패한다
+        db.execute("CREATE TABLE answer_ratings (x INTEGER)")
+        db.commit()
+    with pytest.raises(sqlite3.OperationalError):
+        ChatManager(path)
+    with closing(sqlite3.connect(path)) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (4,)
+        db.execute("DROP TABLE answer_ratings")
+        db.commit()
+    ChatManager(path).close()
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (5,)
 
 
 # 저장

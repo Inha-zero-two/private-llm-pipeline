@@ -520,6 +520,7 @@ data: {"code":"MODEL_RESPONSE_INVALID","stage":"JUDGE","message":"모델 응답�
 | `consents[].decisions` | object[] | 항목별 `{ pdId: integer, allow: boolean }`. 대기·취소는 빈 배열 |
 | `consents[].createdAt` | string | 시간대를 포함한 ISO 8601 요청 시각 |
 | `consents[].respondedAt` | string 또는 null | 시간대를 포함한 ISO 8601 응답·취소 처리 시각. 대기는 null |
+| `rating` | object 또는 null | API-13으로 남긴 `{ score: 1 또는 -1, reason: string 또는 null, updatedAt }`. 없으면 null |
 
 ```json
 {
@@ -589,6 +590,71 @@ data: {"code":"MODEL_RESPONSE_INVALID","stage":"JUDGE","message":"모델 응답�
 ```json
 {"code":"NOT_FOUND","message":"실행을 찾을 수 없습니다."}
 ```
+
+## API-12 실행 기록 통계
+
+- **기능:** 실행 모니터 하단에 저장된 실행 기록 전체의 통계를 보여 준다. 기록을 바꾸지 않는 읽기 전용 조회다.
+- **HTTP 메서드와 경로:** `GET /api/stats`
+
+### 요청 필드
+
+없음.
+
+### 응답 필드와 JSON 예시
+
+성공: `200 OK`, `application/json`. 평균은 값이 하나도 없으면 `null`이다. 시간·종료 사유·단계 시간은 종료된 실행만 센다.
+
+| 이름 | 타입 | 설명 |
+| --- | --- | --- |
+| `chats` | integer | 실행 기록이 있는 채팅 수 |
+| `runs` / `running` | integer | 모든 채팅에서 저장된 실행(질문) 수 / 그중 진행 중인 수 |
+| `avgRunMs` | number 또는 null | 종료된 실행의 평균 `endedAt − startedAt`. 동의 대기 포함 |
+| `frontierQueries` / `frontierOk` | integer | 외부 질의 수 / 그중 성공 수 |
+| `spentCost` | number | 파이프라인 외부 질의 누적 비용(달러). 비교 기능 비용은 제외 |
+| `regenerations` | integer | 누출 검사 뒤 요청문을 다시 쓴 횟수 합 |
+| `privacy.detected` | integer | 검출된 개인정보 항목 수 (`pd_items`) |
+| `privacy.releasedByConsent` / `releasedBySetting` | integer | 외부 질의에 한 번이라도 공개가 허용된 항목 수 (`query_items.allowed=1`). 동의가 한 번이라도 있으면 동의로 센다 |
+| `privacy.keptLocal` | integer | 끝까지 외부 공개가 허용되지 않은 항목 수 |
+| `consent.requests` / `answered` / `cancelled` | integer | 동의 요청 수와 결과별 수 |
+| `consent.avgResponseMs` | number 또는 null | 응답한 요청의 평균 `respondedAt − createdAt` |
+| `consent.categories[]` | array | 요청 당시 항목 분류별 `{category, label, allowed, total}` 결정 수 |
+| `outcomes[]` | array | `{reason, count}`. reason은 API-11의 `endReason` 값, 오류 종료는 `error`, 사유가 없으면 `unknown`. 많은 순 |
+| `stages[]` | array | 전개도 단계 순서의 `{stage, avgMs, runs}`. 실행마다 단계에 머문 시간을 더한 뒤 그 단계를 거친 실행끼리 평균한다. `stage`가 없는 과거 기록은 단계 문구로 찾는다 |
+| `quality.ratingUp` / `ratingDown` | integer | 파이프라인 답변 👍 / 👎 수 (API-13) |
+| `quality.downReasons[]` | array | 👎 사유별 `{reason, count}`. 사유를 고르지 않았으면 `unspecified`. 많은 순 |
+
+```json
+{"chats":1,"runs":3,"running":0,"avgRunMs":42774.7,"frontierQueries":4,"frontierOk":4,"spentCost":0.0025,"regenerations":0,
+ "privacy":{"detected":2,"releasedByConsent":1,"releasedBySetting":0,"keptLocal":1},
+ "consent":{"requests":1,"answered":1,"cancelled":0,"avgResponseMs":11100.1,"categories":[{"category":2,"label":"속성정보","allowed":1,"total":1}]},
+ "outcomes":[{"reason":"info_enough","count":2},{"reason":"call_limit","count":1}],
+ "stages":[{"stage":"DETECT","avgMs":921.6,"runs":3}]}
+```
+
+### 오류
+
+| 상태 | code | 화면 처리 |
+| --- | --- | --- |
+| 500 | `STORAGE_ERROR` · `INTERNAL_ERROR` | 통계 영역에 불러오지 못했다고 표시하고 30초 뒤 다시 조회. 전개도와 요청·응답은 유지 |
+
+## API-13 답변 평가
+
+- **기능:** 파이프라인 최종 답변에 👍/👎를 남기거나 지운다. 👎이면 사유를 고를 수 있다. 같은 실행을 다시 평가하면 고친다.
+- **HTTP 메서드와 경로:** `PUT /api/runs/{runId}/rating`, `DELETE /api/runs/{runId}/rating`
+
+| 위치 | 이름 | 타입 | 필수 | 제약 |
+| --- | --- | --- | --- | --- |
+| path | `runId` | integer | 예 | 오류 없이 최종 답변이 저장된 종료 실행 |
+| body | `score` | integer | 예 (PUT) | `1` 또는 `-1` |
+| body | `reason` | string 또는 null | 아니요 | `inaccurate`, `incomplete`, `irrelevant`, `other`. `score`가 1이면 저장하지 않는다 |
+
+성공: PUT은 `200 OK`와 `{ score, reason, updatedAt }`, DELETE는 `204 No Content`.
+
+| 상태 | code | 화면 처리 |
+| --- | --- | --- |
+| 404 | `NOT_FOUND` | 실행이 없음 |
+| 409 | `RUN_NOT_RATABLE` | 진행 중이거나 오류로 끝나 평가할 답변이 없음 |
+| 422 | `VALIDATION_ERROR` | 값 형식 오류 |
 
 ## 비교 기능 API
 

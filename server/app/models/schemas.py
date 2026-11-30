@@ -120,6 +120,14 @@ class FrontierQuery(FrontierQueryInput):
     items: list[QueryItem]
 
 
+class AnswerRating(Schema):
+    """파이프라인 최종 답변에 대한 사용자 평가. 👎일 때만 사유가 있다."""
+
+    score: Literal[-1, 1]
+    reason: Literal["inaccurate", "incomplete", "irrelevant", "other"] | None
+    updated_at: str
+
+
 class RunDetail(RunSummary):
     chat_id: int
     answer_message_id: int | None
@@ -136,6 +144,7 @@ class RunDetail(RunSummary):
     ended_at: str | None
     frontier_queries: list[FrontierQuery]
     consents: list[ConsentRequest]
+    rating: AnswerRating | None = None
 
 
 class RunEvent(Schema):

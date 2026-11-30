@@ -32,11 +32,13 @@ export function applyEvent(
   let text: string
   let source: MonitorEvent['source'] = 'local'
   let round: number | undefined
+  let stage: string | undefined
   switch (type) {
     case 'step':
       step = String(data.label ?? '')
       text = step
-      source = data.stage === 'FRONTIER' ? 'external' : 'local'
+      stage = typeof data.stage === 'string' ? data.stage : undefined
+      source = stage === 'FRONTIER' ? 'external' : 'local'
       break
     case 'frontier_request': {
       round = Number(data.round)
@@ -124,7 +126,7 @@ export function applyEvent(
     ...state,
     run,
     step,
-    events: [...state.events, { id, type, text, source, round, createdAt: at }],
+    events: [...state.events, { id, type, text, source, round, stage, createdAt: at }],
   }
 }
 

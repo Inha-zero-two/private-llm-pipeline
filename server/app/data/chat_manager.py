@@ -13,10 +13,12 @@ from typing import Self
 
 from pydantic import BaseModel, JsonValue
 
+from app.data.run_stats import collect_stats
 from app.models.context import CONVERSATION, Compaction, ContextRecord, ContextSnapshot
 from app.models.enums import EndReason
 from app.models.llm_results import Rule
 from app.models.schemas import (
+    AnswerRating,
     ChatDetail,
     ChatSummary,
     ConsentDecision,
@@ -104,7 +106,9 @@ class ChatManager:
                 self._migrate_context()
             if self._db.execute("PRAGMA user_version").fetchone()[0] == 3:
                 self._migrate_comparison()
-            if self._db.execute("PRAGMA user_version").fetchone()[0] != 4:
+            if self._db.execute("PRAGMA user_version").fetchone()[0] == 4:
+                self._migrate_section("-- Ratings")
+            if self._db.execute("PRAGMA user_version").fetchone()[0] != 5:
                 raise PipelineError(
                     ErrorCode.CONFIGURATION_ERROR,
                     ErrorStage.STARTUP,
@@ -174,7 +178,13 @@ class ChatManager:
 
     def _migrate_comparison(self) -> None:
         """비교 기능 테이블을 추가한다. 읽기·쓰기는 server/comparison이 맡는다."""
-        schema = SCHEMA_PATH.read_text(encoding="utf-8").split("-- Comparison", 1)[1]
+        self._migrate_section("-- Comparison", "-- Ratings")
+
+    def _migrate_section(self, marker: str, until: str | None = None) -> None:
+        """schema.sql에서 marker부터 until 전까지만 실행한다. 버전 갱신 문을 포함한다."""
+        schema = SCHEMA_PATH.read_text(encoding="utf-8").split(marker, 1)[1]
+        if until:
+            schema = schema.split(until, 1)[0]
         with self._transaction() as db:
             for statement in schema.split(";"):
                 if statement.strip():
@@ -938,5 +948,54 @@ class ChatManager:
                     "config": json.loads(row["config"]),
                     "consents": consents,
                     "frontier_queries": queries,
+                    "rating": self._rating(run_id),
                 }
             )
+
+    # 답변 평가 (API-13)
+
+    def _rating(self, run_id: int) -> AnswerRating | None:
+        row = self._db.execute(
+            "SELECT score, reason, updatedAt FROM answer_ratings WHERE runId=?",
+            (run_id,),
+        ).fetchone()
+        return AnswerRating.model_validate(dict(row)) if row else None
+
+    def _answered(self, run_id: int) -> None:
+        """평가할 수 있는 실행: 끝났고 오류 없이 최종 답변이 저장됐다."""
+        row = self._require("runs", "runId", run_id)
+        if (
+            row["status"] != "finished"
+            or row["answerMessageId"] is None
+            or row["errorCode"] is not None
+        ):
+            raise StorageError("RUN_NOT_RATABLE", "평가할 수 있는 답변이 없습니다.")
+
+    def set_rating(self, run_id: int, score: int, reason: str | None) -> AnswerRating:
+        """같은 실행을 다시 평가하면 바꾼다. 👍이면 사유를 지운다."""
+        now = _now()
+        with self._transaction() as db:
+            self._answered(run_id)
+            db.execute(
+                """
+                INSERT INTO answer_ratings(runId, score, reason, createdAt, updatedAt)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(runId) DO UPDATE SET
+                    score=excluded.score, reason=excluded.reason,
+                    updatedAt=excluded.updatedAt
+                """,
+                (run_id, score, reason if score < 0 else None, now, now),
+            )
+            rating = self._rating(run_id)
+        assert rating is not None
+        return rating
+
+    def clear_rating(self, run_id: int) -> None:
+        with self._transaction() as db:
+            self._require("runs", "runId", run_id)
+            db.execute("DELETE FROM answer_ratings WHERE runId=?", (run_id,))
+
+    def get_stats(self) -> dict[str, JsonValue]:
+        """저장된 실행 기록 전체의 통계. (API-12)"""
+        with self._transaction(write=False) as db:
+            return collect_stats(db)
