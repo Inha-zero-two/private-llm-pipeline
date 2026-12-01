@@ -135,13 +135,13 @@ function Guard({ outs, multi }: { outs: Of<'GUARD'>[]; multi: boolean }) {
 }
 
 /** 공개 동의 단계: 요청한 항목, 사용자 응답 원문, 항목별 결정 */
-function ConsentRecords({ consents }: { consents: Consent[] }) {
+function ConsentRecords({ consents, inline }: { consents: Consent[]; inline: boolean }) {
   return (
     <div className={styles.consentList}>
       {consents.map((consent) => {
         const status =
           consent.result === null
-            ? '응답 대기 · 기존 화면에서 입력'
+            ? `응답 대기 · ${inline ? '채팅 입력창' : '기존 화면'}에서 입력`
             : consent.result === 'cancelled'
               ? '요청 취소'
               : '응답 완료'
@@ -184,14 +184,17 @@ export function StageOutput({
   id,
   outputs,
   consents,
+  inline = false,
 }: {
   id: StageId
   outputs: StageRecord[]
   consents: Consent[]
+  /** 채팅 화면과 같은 화면(발표 화면)이면 동의 입력 위치를 채팅 입력창으로 안내한다 */
+  inline?: boolean
 }) {
   const content =
     id === 'CONSENT'
-      ? consents.length > 0 && <ConsentRecords consents={consents} />
+      ? consents.length > 0 && <ConsentRecords consents={consents} inline={inline} />
       : stageBody(id, outputs)
   return content ? <div className={styles.stageOut}>{content}</div> : null
 }

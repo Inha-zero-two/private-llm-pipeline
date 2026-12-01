@@ -15,6 +15,7 @@ import { usePanelSizes } from '@/layout/usePanelSizes'
 import { openMonitor, publishDemo, publishTarget, readTarget } from '@/monitor/bridge'
 import { PrivacyStatus } from '@/components/PrivacyStatus'
 import { ComparisonPanel } from '@/comparison/ComparisonPanel'
+import { PresentationPipeline } from '@/monitor/PresentationPipeline'
 import { useComparison } from '@/comparison/useComparison'
 import { feedbackApi } from '@/feedback/api'
 import type { Rating } from '@/feedback/types'
@@ -35,7 +36,15 @@ const nextId = (prefix: string) => `${prefix}${++seq}`
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-export default function App() {
+type Props = {
+  /**
+   * 발표 영상용 화면(/presentation). 비교 패널 자리에 실행 파이프라인을 붙인다.
+   * 비교 답변 생성 자체는 서버 설정을 따르며 화면에만 보이지 않는다.
+   */
+  presentation?: boolean
+}
+
+export default function App({ presentation = false }: Props) {
   const [chats, setChats] = useState<Chat[]>([])
   const [currentChatId, setCurrentChatId] = useState<string | null>(null)
   /** 답변을 만드는 중인 채팅. 한 번에 하나만 실행한다 */
@@ -57,7 +66,11 @@ export default function App() {
   /** 비교 패널에 보여 줄 질문. null이면 최근 질문 */
   const [selectedRunId, setSelectedRunId] = useState<number | null>(null)
   const { state: comparison, tracker } = useComparison(backend.name === 'remote')
-  const panels = usePanelSizes(sidebarOpen, comparison.enabled)
+  /** 오른쪽 패널: 발표 화면은 실행 파이프라인, 기본 화면은 비교 기능이 켜졌을 때 모델 비교 */
+  const rightPanel = presentation ? 'pipeline' : 'comparison'
+  const rightEnabled = presentation || comparison.enabled
+  const panels = usePanelSizes(sidebarOpen, rightEnabled, rightPanel)
+  const comparing = comparison.enabled && !presentation
   const runRef = useRef<RunHandle | null>(null)
   /** 질문을 보내는 중(실행 ID를 받기 전)에 다시 보내지 않도록 막는다 */
   const sendingRef = useRef(false)
@@ -309,7 +322,7 @@ export default function App() {
       style={
         {
           '--sidebar-w': `${panels.sidebar}px`,
-          '--comparison-w': `${panels.comparison}px`,
+          '--right-w': `${panels.right}px`,
         } as CSSProperties
       }
     >
@@ -337,7 +350,7 @@ export default function App() {
         />
       </Sidebar>
 
-      <div className={styles.workspace} data-comparison={comparison.enabled}>
+      <div className={styles.workspace} data-right={rightEnabled ? rightPanel : 'none'}>
         <main className={styles.main}>
           <header className={styles.topbar}>
             {!sidebarOpen && (
@@ -359,12 +372,14 @@ export default function App() {
               </>
             )}
             <h1 className={styles.title}>{current?.title ?? ''}</h1>
-            <button
-              className={styles.monitorButton}
-              onClick={() => setMonitorBlocked(!openMonitor())}
-            >
-              모니터 창 열기
-            </button>
+            {!presentation && (
+              <button
+                className={styles.monitorButton}
+                onClick={() => setMonitorBlocked(!openMonitor())}
+              >
+                모니터 창 열기
+              </button>
+            )}
           </header>
           {monitorBlocked && (
             <p className={styles.waiting} role="status">
@@ -382,8 +397,8 @@ export default function App() {
             <>
               <Conversation
                 turns={current.turns}
-                selectedRunId={comparison.enabled ? shownTurn?.runId : undefined}
-                onSelect={comparison.enabled ? setSelectedRunId : undefined}
+                selectedRunId={comparing ? shownTurn?.runId : undefined}
+                onSelect={comparing ? setSelectedRunId : undefined}
                 onRate={backend.name === 'remote' ? rate : undefined}
               />
               {composer}
@@ -400,16 +415,33 @@ export default function App() {
             </div>
           )}
         </main>
-        {comparison.enabled && (
+        {presentation && (
+          <PresentationPipeline
+            chatId={currentChatId}
+            resizeHandle={
+              <ResizeHandle
+                label="실행 파이프라인 너비 조절"
+                controls="presentation-pipeline"
+                side="left"
+                width={panels.right}
+                min={panels.rightMin}
+                max={panels.rightMax}
+                onResize={(width) => panels.resize('pipeline', width)}
+                onReset={() => panels.reset('pipeline')}
+              />
+            }
+          />
+        )}
+        {comparing && (
           <ComparisonPanel
             resizeHandle={
               <ResizeHandle
                 label="모델 비교 패널 너비 조절"
                 controls="model-comparison"
                 side="left"
-                width={panels.comparison}
-                min={panels.comparisonMin}
-                max={panels.comparisonMax}
+                width={panels.right}
+                min={panels.rightMin}
+                max={panels.rightMax}
                 onResize={(width) => panels.resize('comparison', width)}
                 onReset={() => panels.reset('comparison')}
               />

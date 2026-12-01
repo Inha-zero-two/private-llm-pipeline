@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { monitorTurn } from '../components/monitoring'
-import { eventElapsed, selectAfterArrival } from './model'
-import { buildPipeline } from './pipeline'
+import { useState } from 'react'
+import { selectAfterArrival } from './model'
 import { PipelineFlow } from './PipelineFlow'
 import { StatsPanel } from './StatsPanel'
-import { useStats } from './useStats'
 import type { MonitorState, Query } from './types'
 import { useMonitor } from './useMonitor'
+import { useFollowCurrent, useRunView } from './useRunView'
 import styles from './Monitor.module.css'
 
 export default function Monitor() {
@@ -32,8 +30,20 @@ function MonitorRun({
   demo: boolean
   hasTarget: boolean
 }) {
-  const { run } = state
-  const runError = !!run?.errorCode || state.demoError === true
+  const {
+    run,
+    runError,
+    pending,
+    now,
+    log,
+    pipeline,
+    stats,
+    statsFailed,
+    averages,
+    elapsed,
+    terminal,
+    status,
+  } = useRunView(state, demo, hasTarget)
   const queries = run?.frontierQueries ?? []
   const count = queries.length
   const [selection, setSelection] = useState({ index: 0, count: 0, unseen: false })
@@ -49,56 +59,7 @@ function MonitorRun({
   const choose = (index: number) =>
     setSelection({ index, count, unseen: index === count - 1 ? false : selection.unseen })
   const query = queries[selected]
-  const pending = run?.consents.filter((c) => c.result === null) ?? []
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    if (run?.status !== 'running' || state.connection === 'reconnecting') return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [run?.status, state.connection])
-
-  const log = run
-    ? monitorTurn(
-        {
-          id: String(run.runId),
-          question: state.question,
-          running: run.status === 'running',
-          step: state.step,
-          frontier: [],
-          consents: [],
-          answer: '',
-          endReason: run.endReason,
-          errorCode: run.errorCode,
-          errorStage: run.errorStage,
-          notice: run.notice
-            ? {
-                kind: runError ? 'error' : run.endReason === 'stopped' ? 'stopped' : 'limited',
-                text: run.notice,
-              }
-            : null,
-        },
-        pending.length > 0,
-        demo,
-      )
-    : null
-  const pipeline = buildPipeline(state.events, run, pending.length > 0, runError)
-  // 실행이 끝나면 방금 기록까지 포함해 통계를 다시 읽는다.
-  const { stats, failed: statsFailed } = useStats(!demo, run?.status ?? 'idle')
-  const averages = Object.fromEntries((stats?.stages ?? []).map((s) => [s.stage, s.avgMs]))
-  const flowRef = useRef<HTMLDivElement>(null)
-  // 전개도가 길어 잘리면 현재 단계를 보이는 곳으로 옮긴다.
-  useEffect(() => {
-    flowRef.current
-      ?.querySelector('[aria-current="step"]')
-      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [pipeline.current, pipeline.loops])
-  const at =
-    run?.endedAt ??
-    (state.connection === 'reconnecting'
-      ? state.events.at(-1)?.createdAt
-      : new Date(now).toISOString())
-  const elapsed = eventElapsed(run?.startedAt, at ?? null)
-  const terminal = run?.status === 'finished'
+  const flowRef = useFollowCurrent(pipeline)
   const connectionLabel = {
     loading: '모니터 연결 중',
     connected: demo ? '데모 연결 정상' : '모니터 연결 정상',
@@ -106,13 +67,6 @@ function MonitorRun({
     finished: '마지막 실행 기록 유지',
     missing: '기록을 불러올 수 없음',
   }[state.connection]
-  const status = !hasTarget
-    ? '실행 대기'
-    : !run
-      ? demo
-        ? '데모 실행 전달 대기'
-        : '실행 기록 불러오는 중'
-      : (log?.status ?? '실행 중')
 
   return (
     <div className={styles.monitor} data-error={runError}>

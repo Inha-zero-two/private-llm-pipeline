@@ -1,0 +1,154 @@
+/* 발표 화면의 실행 파이프라인 패널.
+   전개도 스타일(Monitor.module.css)이 모니터 창의 어두운 색을 쓰므로, 앱 테마와 관계없이
+   같은 색을 정의해 모니터와 똑같이 보이게 한다. */
+.panel {
+  --monitor-bg: #080d13;
+  --monitor-panel: #0e1721;
+  --monitor-line: #263646;
+  --monitor-muted: #9bafc3;
+  --monitor-text: #e2edf7;
+  --monitor-green: #64dfb4;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color-scheme: dark;
+  background: #0c141e;
+  color: var(--monitor-text);
+  border-left: 1px solid var(--monitor-line);
+  font: 13px/1.5 var(--sans);
+}
+
+.panel :focus-visible {
+  outline: 2px solid #68b8ff;
+  outline-offset: -2px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 20px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--monitor-line);
+  background: #111e2b;
+}
+
+.title {
+  min-width: 0;
+}
+
+.title h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+
+.title p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--monitor-muted);
+}
+
+/* 현재 실행 상태와 경과 시간 */
+.state {
+  --tone: #8a9bb0;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.state::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.state time {
+  padding-left: 10px;
+  border-left: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  font: 500 13px var(--mono);
+  color: #cfe0f0;
+}
+
+.state[data-tone='active'] {
+  --tone: #68b8ff;
+}
+.state[data-tone='waiting'] {
+  --tone: #edc982;
+}
+.state[data-tone='done'] {
+  --tone: #64dfb4;
+}
+.state[data-tone='error'] {
+  --tone: #ff8d87;
+}
+
+.state[data-tone='active']::before,
+.state[data-tone='waiting']::before {
+  animation: blink 1.4s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state::before {
+    animation: none !important;
+  }
+}
+
+.trouble {
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid #6b3a3d;
+  background: #2b191d;
+  font-size: 13px;
+  color: #ffbcb6;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #41566d #0e1721;
+}
+
+/* 영상으로 볼 때도 읽히도록 모니터 창보다 글자와 노드를 크게 그린다 */
+.flow {
+  zoom: 1.2;
+  padding: 4px 6px 12px;
+}
+
+/* 좁은 화면에서는 채팅 아래로 내려간다 */
+@media (max-width: 1100px) {
+  .panel {
+    border-left: none;
+    border-top: 1px solid var(--monitor-line);
+  }
+
+  .flow {
+    zoom: 1;
+  }
+}

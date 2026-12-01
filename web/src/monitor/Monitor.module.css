@@ -553,7 +553,7 @@
   overflow-wrap: anywhere;
 }
 .outRound {
-  font: 10px var(--mono);
+  font-size: 10px;
   color: #7f97ad;
 }
 .outInline {
@@ -573,7 +573,7 @@
   gap: 5px;
   margin-top: 2px;
 }
-.rounds button {
+.rounds > * {
   display: inline-flex;
   gap: 4px;
   align-items: baseline;
@@ -584,20 +584,20 @@
   font: 11px var(--mono);
   color: #cfe3f7;
 }
-.rounds button i {
+.rounds > * i {
   font-style: normal;
   color: #9cb4ca;
 }
-.rounds button[data-status='ok'] i {
+.rounds > [data-status='ok'] i {
   color: var(--monitor-green);
 }
-.rounds button[data-status='failed'] {
+.rounds > [data-status='failed'] {
   border-color: #8a4548;
 }
-.rounds button[data-status='unknown'] i {
+.rounds > [data-status='unknown'] i {
   color: #edc982;
 }
-.rounds button[data-status='failed'] i {
+.rounds > [data-status='failed'] i {
   color: #ff8d87;
 }
 .rounds button[aria-pressed='true'] {
