@@ -318,6 +318,7 @@ def test_run_streams_steps_frontier_tokens_and_done(make_client: Any) -> None:
         "frontier",
         "frontier_request",
         "frontier_result",
+        "stage_result",
         "token",
         "done",
     }

@@ -4,8 +4,10 @@ import './index.css'
 import App from '@/App.tsx'
 import Monitor from '@/monitor/Monitor.tsx'
 
+const page = window.location.pathname.replace(/\/$/, '')
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {window.location.pathname.replace(/\/$/, '') === '/monitor' ? <Monitor /> : <App />}
+    {page === '/monitor' ? <Monitor /> : <App presentation={page === '/presentation'} />}
   </StrictMode>,
 )

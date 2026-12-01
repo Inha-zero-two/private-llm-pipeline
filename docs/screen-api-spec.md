@@ -216,6 +216,7 @@
 | `frontier` | `request: string`, `answer: string` | 실제 전송한 요청문과 답변 추가 |
 | `consent_request` | `consentId: integer`, `items: object[]`, `purpose: string`, `benefit: string`, `risk: string` | 자연어 동의 입력 표시. items의 항목은 `{ pdId: integer, label: string, text: string, category: 0 또는 1 또는 2 또는 3 }` |
 | `consent_result` | `consentId: integer`, `result: 'answered' 또는 'cancelled'`. answered이면 `text: string`, `decisions: { pdId: integer, allow: boolean }[]` 추가 | 해당 요청 입력 닫기, 항목별 결과 표시. cancelled에는 text·decisions 없음 |
+| `stage_result` | `stage: string`과 단계별 필드(아래 표) | 모니터 파이프라인의 해당 단계 아래에 산출물 표시. 기존 조작 화면은 사용하지 않음 |
 | `token` | `text: string` | 답변에 순서대로 누적 |
 | `done` | `endReason: string`, `limited: string 또는 null`, `answerMessageId: integer 또는 null` | 실행 완료, 안내 표시, 전송 버튼 복귀 |
 | `error` | `code: string`, `stage: string 또는 null`, `message: string` | 코드·발생 단계·고정 안내 표시, 전송 버튼 복귀 |
@@ -224,6 +225,19 @@
 `replay_complete`를 제외한 모든 기록 이벤트의 `data`에 `createdAt: string`(시간대 포함 ISO 8601 저장 시각)이 포함된다.
 새 프론티어 이벤트는 `queryId`로 API-11의 질의와 연결한다. 기존 `frontier`는 성공 후에만 보내는 호환 이벤트로 유지하며,
 모니터는 새 두 이벤트를 사용해 요청·응답을 중복 표시하지 않는다. 과거 저장 이벤트의 `step`에는 `stage`가 없을 수 있다.
+
+`stage_result`는 단계가 끝날 때 남기는 산출물이다. `items`·`hits`·`consentItems`의 항목은 `{ pdId: integer, text: string, category: 0 또는 1 또는 2 또는 3 }`이다.
+이 이벤트가 생기기 전의 실행과 데모에는 없으며, 오류·중지로 끝난 단계에도 없다.
+
+| stage | 필드 | 시점 |
+| --- | --- | --- |
+| `DETECT` | `items: object[]` | 검출 후. 채팅 전체 표가 아니라 이번 질문에서 검출한 항목 |
+| `MATCH_RULES` | `settingText: string`, `rules: { target, scope: 'item' 또는 'category', action: 'allow' 또는 'deny' }[]`, `items: object[]` (항목 필드 + `allowed: boolean`, `rule: integer 또는 null`) | 허용 설정 적용 후. `rule`은 적용된 규칙의 `rules` 인덱스, 대응 규칙이 없으면 null(기본 금지) |
+| `NEEDS` | `needs: string[]` | 필요한 정보 정리 후 |
+| `JUDGE` | `enough: boolean`, `need: string[]`, `needConsent: boolean`, `consentItems: object[]` | 판단할 때마다 |
+| `GUARD` | `attempt: integer`, `passed: boolean`, `hits: object[]` | 누출 검사할 때마다. `attempt`는 같은 요청문의 작성 차수(재작성마다 1 증가), `hits`는 요청문에 드러난 금지 항목 |
+
+요청문 작성(`WRITE`)은 산출물을 남기지 않는다. 실제 보낸 요청문은 `frontier_request`와 API-11 `frontierQueries`에 있고, 차단된 초안에는 개인정보가 들어 있을 수 있기 때문이다.
 
 `done.endReason`은 `info_enough`, `call_limit`, `regen_limit`, `budget_limit`, `offline`, `stopped` 중 하나다. 공개 거부는 실행 종료 조건이 아니다. 과거 consent_denied 기록은 호환 조회만 지원한다. `info_enough`의 limited는 null이며 stopped는 생성 중인 부분 답변만 보존한다. 나머지는 가능한 정보로 최종 답변을 생성한 후 완료한다.
 

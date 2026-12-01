@@ -75,7 +75,7 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--comparison-w, clamp(280px, 27vw, 360px));
+  grid-template-columns: minmax(0, 1fr) var(--right-w, clamp(280px, 27vw, 360px));
 }
 
 /* 입력창 위의 안내 (비교 진행 중, 보내지 못함) */
@@ -106,7 +106,7 @@
 }
 
 /* 비교 기능이 꺼져 있으면 패널 자리를 두지 않는다 */
-.workspace[data-comparison='false'] {
+.workspace[data-right='none'] {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
@@ -131,4 +131,11 @@
 
 .hero p {
   margin: 4px 0 0;
+}
+
+/* 발표 화면의 파이프라인은 단계 결과가 길어 아래로 내려가도 더 높게 둔다 */
+@media (max-width: 1100px) {
+  .workspace[data-right='pipeline'] {
+    grid-template-rows: minmax(0, 1fr) minmax(220px, 45%);
+  }
 }

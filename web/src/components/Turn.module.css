@@ -19,13 +19,12 @@
   overflow-wrap: anywhere;
 }
 
-/* 누르면 비교 패널에 이 질문의 답변을 보인다 */
-button.userBubble {
-  text-align: left;
-  user-select: text;
+/* 누르면 비교 패널에 이 질문의 답변을 보인다. 드래그로 글자를 선택할 수 있게 텍스트 커서를 쓴다 */
+.userBubble[data-selectable='true'] {
+  cursor: text;
 }
 
-button.userBubble:hover {
+.userBubble[data-selectable='true']:hover {
   background: var(--bg-hover);
 }
 

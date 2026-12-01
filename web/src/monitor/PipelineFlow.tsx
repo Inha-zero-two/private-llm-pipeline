@@ -7,7 +7,8 @@ import {
   type StageId,
   type StageView,
 } from './pipeline'
-import type { Consent, Query, RunDetail } from './types'
+import { StageOutput } from './StageOutputs'
+import type { Consent, Query, RunDetail, StageRecord } from './types'
 import styles from './Monitor.module.css'
 
 const GROUPS = [
@@ -32,29 +33,33 @@ export function PipelineFlow({
   queries,
   selected,
   onSelect,
-  pending,
   consents,
-  onConsents,
+  outputs,
   status,
   endLabel,
   now,
   failed,
   averages,
+  inline = false,
 }: {
   view: PipelineView
   run: RunDetail | null
   queries: Query[]
-  selected: number
-  onSelect: (index: number) => void
-  pending: Consent[]
-  consents: number
-  onConsents: () => void
+  /** 요청·응답 영역에 보여 줄 외부 질의. 영역이 없는 화면(발표)은 회차를 상태로만 표시한다 */
+  selected?: number
+  onSelect?: (index: number) => void
+  /** 이 실행의 공개 동의 요청 전체(대기 포함) */
+  consents: Consent[]
+  /** 단계별 산출물(stage_result) */
+  outputs: StageRecord[]
   status: string
   endLabel: string | null
   now: number
   failed: boolean
   /** 저장된 전체 실행의 단계별 평균 시간 */
   averages?: Partial<Record<StageId, number | null>>
+  /** 채팅 화면과 같은 화면에 놓였는지(발표 화면). 동의 입력 위치 안내가 달라진다 */
+  inline?: boolean
 }) {
   const finished = run?.status === 'finished'
   const roundLabel = (q: Query) =>
@@ -97,16 +102,10 @@ export function PipelineFlow({
         if (node.state === 'waiting')
           return (
             <span className={styles.flowWaiting}>
-              기존 화면에서 응답 대기 ·{' '}
-              {pending.flatMap((c) => c.items.map((i) => `${i.label}: ${i.text}`)).join(', ')}
+              {inline ? '채팅 입력창에서 응답 대기' : '기존 화면에서 응답 대기'}
             </span>
           )
-        if (consents)
-          return (
-            <button className={styles.flowLink} onClick={onConsents}>
-              동의 기록 {consents}건 보기
-            </button>
-          )
+        if (consents.length) return `동의 요청 ${consents.length}건`
         return finished ? null : '추가 개인정보가 필요할 때만'
       case 'WRITE':
         return node.visits > 1 ? `${node.visits}회 작성` : null
@@ -114,6 +113,24 @@ export function PipelineFlow({
         return view.rechecks ? `재작성 후 재검사 ${view.rechecks}회` : null
       case 'FRONTIER':
         if (!queries.length) return null
+        if (!onSelect)
+          return (
+            <span className={styles.rounds} role="list" aria-label="외부 질의 회차">
+              {queries.map((q) => (
+                <span
+                  key={q.queryId}
+                  role="listitem"
+                  data-status={q.status === 'uncertain' && finished ? 'unknown' : q.status}
+                >
+                  {q.round}회차
+                  <i>
+                    {q.status === 'ok' ? '✓' : q.status === 'failed' ? '✕' : finished ? '?' : '…'}{' '}
+                    {roundLabel(q)}
+                  </i>
+                </span>
+              ))}
+            </span>
+          )
         return (
           <span className={styles.rounds} role="group" aria-label="외부 질의 회차">
             {queries.map((q, index) => (
@@ -173,6 +190,15 @@ export function PipelineFlow({
                   <div className={styles.flowBody}>
                     <strong>{stage.label}</strong>
                     {sub && <small>{sub}</small>}
+                    {/* 단계 산출물은 요약 문구(small) 아래에 블록으로 붙인다 */}
+                    {!skipped && (
+                      <StageOutput
+                        id={stage.id}
+                        outputs={outputs}
+                        consents={consents}
+                        inline={inline}
+                      />
+                    )}
                   </div>
                   <div className={styles.flowTimes}>
                     {node.visits > 0 && <time>{formatMs(ms)}</time>}
@@ -199,6 +225,7 @@ export function PipelineFlow({
       ))}
       <div
         className={styles.flowEnd}
+        data-flow-end
         data-state={
           !finished ? 'idle' : failed ? 'error' : run?.endReason === 'stopped' ? 'stopped' : 'done'
         }

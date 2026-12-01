@@ -65,6 +65,19 @@ async def _no_emit(event: str, data: dict[str, Any], event_id: int | None) -> No
     """Chat API가 연결되기 전의 기본값. 아무것도 보내지 않는다."""
 
 
+# stage_result에 담는 허용 규칙 필드. 모델용 영문 설명(detect_en)은 화면에 필요 없다.
+RULE_FIELDS = {"target", "scope", "action"}
+
+
+def _item(item: Any) -> dict[str, Any]:
+    """stage_result에 담는 개인정보 항목. 공개 동의 이벤트의 items와 같은 이름을 쓴다."""
+    return {"pdId": item.pd_id, "text": item.text, "category": item.category}
+
+
+def _items(items: list[Any]) -> list[dict[str, Any]]:
+    return [_item(item) for item in items]
+
+
 @dataclass
 class _RunState:
     """진행 중인 실행 하나의 상태. stop()이 이 정보를 보고 실행을 끊는다."""
@@ -224,11 +237,36 @@ class Main:
                 self.chat_manager.set_pd_items, chat_id, user_message_id, found_items
             )
             pd_table = await self._call(self.chat_manager.get_pd_table, chat_id)
+            # 모니터에는 채팅 전체 표가 아니라 이번 질문에서 검출한 항목만 보여 준다.
+            found_keys = {(item.text, item.category) for item in found_items}
+            question_items = [
+                item for item in pd_table if (item.text, item.category) in found_keys
+            ]
+            await self._stage_result(
+                run_id, ErrorStage.DETECT, {"items": _items(question_items)}
+            )
 
             # 사용자가 미리 정한 허용/금지 설정을 테이블의 각 항목에 적용한다.
             await self._step(run_id, "허용 설정 적용 중", ErrorStage.MATCH_RULES)
-            await self._call(
+            applied = await self._call(
                 self.privacy_settings.apply_to_table, run_id, pd_table, setting
+            )
+            rules = setting.rules if setting is not None else []
+            await self._stage_result(
+                run_id,
+                ErrorStage.MATCH_RULES,
+                {
+                    "settingText": setting.text if setting is not None else "",
+                    "rules": [rule.model_dump(include=RULE_FIELDS) for rule in rules],
+                    "items": [
+                        {
+                            **_item(item),
+                            "allowed": item.allowed,
+                            "rule": (applied or {}).get(item.pd_id),
+                        }
+                        for item in question_items
+                    ],
+                },
             )
 
             # 임시 메모를 시작하고, 답하는 데 필요한 정보 목록을 적어 둔다.
@@ -237,6 +275,7 @@ class Main:
             await self._call(self.memo_manager.start, run_id, question)
             needs = await self._call(self.planner.list_needs, question, run_id, chat_id)
             await self._call(self.memo_manager.set_needs, needs)
+            await self._stage_result(run_id, ErrorStage.NEEDS, {"needs": list(needs)})
 
             # 2)~6) 왕복: 끝날 때까지 정보를 모은다
             end_reason = await self._collect(run_id, chat_id, question, pd_table, needs)
@@ -399,6 +438,24 @@ class Main:
             # needs를 넘겨 plan.need가 메모에 등록된 이름으로만 오게 한다 (add_answer 규격)
             plan = await self._call(
                 self.planner.judge, question, memo, pd_table, run_id, chat_id, needs
+            )
+            # 모니터 표시용이므로 판단 결과에 없는 필드는 빈 값으로 둔다.
+            by_id = {item.pd_id: item for item in pd_table}
+            await self._stage_result(
+                run_id,
+                ErrorStage.JUDGE,
+                {
+                    "enough": plan.enough,
+                    "need": list(getattr(plan, "need", None) or []),
+                    "needConsent": bool(getattr(plan, "need_consent", False)),
+                    "consentItems": _items(
+                        [
+                            by_id[pid]
+                            for pid in getattr(plan, "consent_items", None) or []
+                            if pid in by_id
+                        ]
+                    ),
+                },
             )
 
             # 3) 정보가 충분하면 정상 종료.
@@ -586,14 +643,28 @@ class Main:
             self.request_writer.write, question, memo, pd_table, need, run_id, chat_id
         )
         regen_count = 0  # 이 요청문을 다시 쓴 횟수
+        by_id = {item.pd_id: item for item in pd_table}
 
         while True:
             hits: list[Any] = []  # 누출 검사에 걸린 개인정보 항목 ID
+            # 요청문 초안은 산출물로 남기지 않는다. 실제 보낸 요청문은 외부 질의 기록에 있고,
+            # 차단된 초안에는 개인정보가 들어 있을 수 있다.
             # request_text가 None이면 생성 실패. 검사에 걸린 것과 같이 센다.
             if request_text is not None:
                 await self._step(run_id, "누출 검사 중", ErrorStage.GUARD)
                 guard_result = await self._call(
                     self.leak_guard.detect, run_id, request_text, pd_table
+                )
+                await self._stage_result(
+                    run_id,
+                    ErrorStage.GUARD,
+                    {
+                        "attempt": regen_count + 1,
+                        "passed": guard_result.passed,
+                        "hits": _items(
+                            [by_id[pid] for pid in guard_result.hits if pid in by_id]
+                        ),
+                    },
                 )
                 if guard_result.passed:
                     return request_text
@@ -755,6 +826,15 @@ class Main:
         """화면의 '현재 동작' 문구를 바꾼다. (API-06 step 이벤트)"""
         self._runs[run_id].stage = stage
         await self._emit("step", {"run_id": run_id, "label": label, "stage": stage})
+
+    async def _stage_result(
+        self, run_id: int, stage: ErrorStage, data: dict[str, Any]
+    ) -> None:
+        """모니터가 단계별 산출물을 보여 주도록 단계 결과를 남긴다. (API-06 stage_result 이벤트)
+
+        로컬 DB와 같은 기기의 화면에만 전달한다. 외부로 보내는 요청에는 쓰지 않는다.
+        """
+        await self._emit("stage_result", {"run_id": run_id, "stage": stage, **data})
 
     def _run_config(self) -> RunConfig:
         """start_turn()에 함께 저장할 이번 실행의 설정값."""

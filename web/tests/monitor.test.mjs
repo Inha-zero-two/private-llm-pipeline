@@ -354,3 +354,78 @@ test('a stage left open without a terminal event is closed at the run end time',
   assert.equal(unknown.stages.ANSWER.ms, null)
   assert.equal(stageElapsed({ ...closed.stages.JUDGE, state: 'active', enteredAt: null }, 0), null)
 })
+
+test('stage results attach to their stage with the judge round and never become log lines', () => {
+  const item = { pdId: 3, text: '27세', category: 2 }
+  let value = applyEvent(state(), 'stage_result', { stage: 'DETECT', items: [item] }, 2)
+  value = applyEvent(value, 'stage_result', { stage: 'NEEDS', needs: ['경력'] }, 3)
+  value = applyEvent(
+    value,
+    'stage_result',
+    { stage: 'JUDGE', enough: false, need: ['경력'], needConsent: false, consentItems: [] },
+    4,
+  )
+  value = applyEvent(
+    value,
+    'stage_result',
+    { stage: 'GUARD', attempt: 1, passed: false, hits: [item], createdAt: '2026-12-01T00:00:00Z' },
+    5,
+  )
+  value = applyEvent(
+    value,
+    'stage_result',
+    { stage: 'JUDGE', enough: true, need: [], needConsent: false, consentItems: [] },
+    6,
+  )
+  assert.deepEqual(
+    value.outputs.map((o) => [o.stage, o.loop]),
+    [
+      ['DETECT', 0],
+      ['NEEDS', 0],
+      ['JUDGE', 1],
+      ['GUARD', 1],
+      ['JUDGE', 2],
+    ],
+  )
+  assert.equal(value.outputs[3].hits[0].text, '27세')
+  assert.equal('createdAt' in value.outputs[3], false)
+  assert.equal(value.events.length, 0)
+  // 재생으로 같은 이벤트가 다시 와도 한 번만 남고, 모르는 단계는 무시한다
+  assert.deepEqual(applyEvent(value, 'stage_result', { stage: 'DETECT', items: [] }, 2), value)
+  assert.deepEqual(applyEvent(value, 'stage_result', { stage: 'ANSWER' }, 9), value)
+})
+
+test('guard checks group per outgoing request and judges know how many queries came before', async () => {
+  const { guardRounds, answeredBefore } = await import('../src/monitor/stageRounds.ts')
+  const item = { pdId: 34, text: '가상질환', category: 1 }
+  const guard = (id, loop, attempt, passed) => ({
+    id,
+    loop,
+    stage: 'GUARD',
+    attempt,
+    passed,
+    hits: passed ? [] : [item],
+  })
+  // 판단 1 → 차단·통과(1회차) / 판단 2 → 동의 후 차단·통과(2회차) / 판단 3 → 차단(진행 중)
+  const outputs = [
+    { id: 1, loop: 0, stage: 'NEEDS', needs: [] },
+    guard(2, 1, 1, false),
+    guard(3, 1, 2, true),
+    guard(4, 2, 1, false),
+    guard(5, 2, 2, true),
+    guard(6, 3, 1, false),
+  ]
+  const rounds = guardRounds(outputs)
+  assert.deepEqual(
+    rounds.map((r) => [r.loop, r.round, r.checks.map((c) => c.attempt)]),
+    [
+      [1, 1, [1, 2]],
+      [2, 2, [1, 2]],
+      [3, null, [1]],
+    ],
+  )
+  assert.deepEqual(
+    [1, 2, 3].map((loop) => answeredBefore(rounds, loop)),
+    [0, 1, 2],
+  )
+})

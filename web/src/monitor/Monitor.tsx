@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { monitorTurn } from '../components/monitoring'
-import { eventElapsed, selectAfterArrival } from './model'
-import { buildPipeline } from './pipeline'
+import { useState } from 'react'
+import { selectAfterArrival } from './model'
 import { PipelineFlow } from './PipelineFlow'
 import { StatsPanel } from './StatsPanel'
-import { useStats } from './useStats'
-import type { Consent, MonitorState, Query } from './types'
+import type { MonitorState, Query } from './types'
 import { useMonitor } from './useMonitor'
+import { useFollowCurrent, useRunView } from './useRunView'
 import styles from './Monitor.module.css'
 
 export default function Monitor() {
@@ -32,8 +30,20 @@ function MonitorRun({
   demo: boolean
   hasTarget: boolean
 }) {
-  const { run } = state
-  const runError = !!run?.errorCode || state.demoError === true
+  const {
+    run,
+    runError,
+    pending,
+    now,
+    log,
+    pipeline,
+    stats,
+    statsFailed,
+    averages,
+    elapsed,
+    terminal,
+    status,
+  } = useRunView(state, demo, hasTarget)
   const queries = run?.frontierQueries ?? []
   const count = queries.length
   const [selection, setSelection] = useState({ index: 0, count: 0, unseen: false })
@@ -49,60 +59,7 @@ function MonitorRun({
   const choose = (index: number) =>
     setSelection({ index, count, unseen: index === count - 1 ? false : selection.unseen })
   const query = queries[selected]
-  const pending = run?.consents.filter((c) => c.result === null) ?? []
-  const [tab, setTab] = useState<'pipeline' | 'consents'>('pipeline')
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    if (run?.status !== 'running' || state.connection === 'reconnecting') return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [run?.status, state.connection])
-
-  const log = run
-    ? monitorTurn(
-        {
-          id: String(run.runId),
-          question: state.question,
-          running: run.status === 'running',
-          step: state.step,
-          frontier: [],
-          consents: [],
-          answer: '',
-          endReason: run.endReason,
-          errorCode: run.errorCode,
-          errorStage: run.errorStage,
-          notice: run.notice
-            ? {
-                kind: runError ? 'error' : run.endReason === 'stopped' ? 'stopped' : 'limited',
-                text: run.notice,
-              }
-            : null,
-        },
-        pending.length > 0,
-        demo,
-      )
-    : null
-  const records = run?.consents.filter((c) => c.result !== null) ?? []
-  const pipeline = buildPipeline(state.events, run, pending.length > 0, runError)
-  // 실행이 끝나면 방금 기록까지 포함해 통계를 다시 읽는다.
-  const { stats, failed: statsFailed } = useStats(!demo, run?.status ?? 'idle')
-  const averages = Object.fromEntries((stats?.stages ?? []).map((s) => [s.stage, s.avgMs]))
-  const flowRef = useRef<HTMLDivElement>(null)
-  // 전개도가 길어 잘리면 현재 단계를 보이는 곳으로 옮긴다.
-  // 동의 기록 탭에서 돌아올 때도 현재 단계를 다시 보여 준다.
-  useEffect(() => {
-    if (tab !== 'pipeline') return
-    flowRef.current
-      ?.querySelector('[aria-current="step"]')
-      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [pipeline.current, pipeline.loops, tab])
-  const at =
-    run?.endedAt ??
-    (state.connection === 'reconnecting'
-      ? state.events.at(-1)?.createdAt
-      : new Date(now).toISOString())
-  const elapsed = eventElapsed(run?.startedAt, at ?? null)
-  const terminal = run?.status === 'finished'
+  const flowRef = useFollowCurrent(pipeline, terminal)
   const connectionLabel = {
     loading: '모니터 연결 중',
     connected: demo ? '데모 연결 정상' : '모니터 연결 정상',
@@ -110,13 +67,6 @@ function MonitorRun({
     finished: '마지막 실행 기록 유지',
     missing: '기록을 불러올 수 없음',
   }[state.connection]
-  const status = !hasTarget
-    ? '실행 대기'
-    : !run
-      ? demo
-        ? '데모 실행 전달 대기'
-        : '실행 기록 불러오는 중'
-      : (log?.status ?? '실행 중')
 
   return (
     <div className={styles.monitor} data-error={runError}>
@@ -211,83 +161,32 @@ function MonitorRun({
       </section>
 
       <aside className={styles.right} aria-label="실행 파이프라인">
-        <div className={styles.tabs} role="tablist" aria-label="실행 기록 종류">
-          {(['pipeline', 'consents'] as const).map((value) => (
-            <button
-              key={value}
-              role="tab"
-              id={`${value}-tab`}
-              aria-selected={tab === value}
-              aria-controls={`${value}-panel`}
-              tabIndex={tab === value ? 0 : -1}
-              onClick={() => setTab(value)}
-              onKeyDown={(e) => {
-                if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
-                  e.preventDefault()
-                  const next =
-                    e.key === 'Home'
-                      ? 'pipeline'
-                      : e.key === 'End'
-                        ? 'consents'
-                        : tab === 'pipeline'
-                          ? 'consents'
-                          : 'pipeline'
-                  setTab(next)
-                  document.getElementById(`${next}-tab`)?.focus()
-                }
-              }}
-            >
-              {value === 'pipeline' ? '실행 파이프라인' : `공개 동의 기록 ${records.length}건`}
-            </button>
-          ))}
+        <header className={styles.tabs}>
+          <h2 id="pipeline-title">실행 파이프라인</h2>
+          <span>단계를 지나면 각 단계의 결과가 아래에 표시됩니다</span>
+        </header>
+        <div
+          className={styles.flowScroll}
+          ref={flowRef}
+          role="region"
+          aria-labelledby="pipeline-title"
+          tabIndex={0}
+        >
+          <PipelineFlow
+            view={pipeline}
+            run={run}
+            queries={queries}
+            selected={selected}
+            onSelect={choose}
+            consents={run?.consents ?? []}
+            outputs={state.outputs}
+            status={status}
+            endLabel={log?.endReason ?? null}
+            now={now}
+            failed={runError}
+            averages={averages}
+          />
         </div>
-        {tab === 'pipeline' ? (
-          <div
-            className={styles.flowScroll}
-            ref={flowRef}
-            role="tabpanel"
-            id="pipeline-panel"
-            aria-labelledby="pipeline-tab"
-            tabIndex={0}
-          >
-            <PipelineFlow
-              view={pipeline}
-              run={run}
-              queries={queries}
-              selected={selected}
-              onSelect={choose}
-              pending={pending}
-              consents={records.length}
-              onConsents={() => {
-                // 누른 링크가 사라지므로 초점을 동의 기록 탭으로 옮긴다
-                setTab('consents')
-                document.getElementById('consents-tab')?.focus()
-              }}
-              status={status}
-              endLabel={log?.endReason ?? null}
-              now={now}
-              failed={runError}
-              averages={averages}
-            />
-          </div>
-        ) : (
-          <div
-            className={styles.consents}
-            role="tabpanel"
-            id="consents-panel"
-            aria-labelledby="consents-tab"
-            tabIndex={0}
-          >
-            <p className={styles.note}>
-              동의 입력은 기존 화면에서 처리합니다. 모니터에서는 기록만 확인합니다.
-            </p>
-            {records.length ? (
-              records.map((c) => <ConsentEntry key={c.consentId} consent={c} />)
-            ) : (
-              <p className={styles.empty}>공개 동의 기록 없음</p>
-            )}
-          </div>
-        )}
         <StatsPanel stats={stats} failed={statsFailed} demo={demo} />
       </aside>
     </div>
@@ -356,35 +255,5 @@ function Payload({
         {text}
       </div>
     </section>
-  )
-}
-
-function ConsentEntry({ consent }: { consent: Consent }) {
-  return (
-    <article className={styles.consentEntry}>
-      <h3>
-        공개 동의 #{consent.consentId} ·{' '}
-        {consent.result === 'cancelled' ? '요청 취소' : '응답 완료'}
-      </h3>
-      {consent.result === 'cancelled' ? (
-        <p>요청 취소: {consent.items.map((i) => `${i.label} ${i.text}`).join(', ')}</p>
-      ) : (
-        <>
-          <blockquote>{consent.responseText || '응답 원문 미제공'}</blockquote>
-          {consent.items.map((item) => {
-            const decision = consent.decisions.find((d) => d.pdId === item.pdId)
-            return (
-              <div className={styles.decision} key={item.pdId}>
-                <span>{item.label}</span>
-                <span>{item.text}</span>
-                <strong data-allow={decision?.allow}>
-                  {decision ? (decision.allow ? '공개 동의' : '공개 거절') : '결정 미제공'}
-                </strong>
-              </div>
-            )
-          })}
-        </>
-      )}
-    </article>
   )
 }
