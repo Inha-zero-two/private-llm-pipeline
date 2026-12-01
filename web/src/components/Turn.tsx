@@ -20,16 +20,26 @@ export function Turn({ turn, selected, onSelect, onRate }: Props) {
     <section className={styles.turn}>
       <div className={styles.user}>
         {onSelect && runId !== undefined ? (
-          <button
-            type="button"
+          // <button>이면 브라우저가 드래그를 클릭으로 처리해 질문 글자를 선택할 수 없다.
+          // 그래서 div로 두고, 글자를 드래그해 선택했을 때는 비교 답변을 바꾸지 않는다.
+          <div
+            role="button"
+            tabIndex={0}
             className={styles.userBubble}
             data-selectable="true"
             aria-pressed={selected}
             title="이 질문의 비교 답변 보기"
-            onClick={() => onSelect(runId)}
+            onClick={() => {
+              if (!hasTextSelection()) onSelect(runId)
+            }}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+              e.preventDefault()
+              onSelect(runId)
+            }}
           >
             {turn.question}
-          </button>
+          </div>
         ) : (
           <div className={styles.userBubble}>{turn.question}</div>
         )}
@@ -68,6 +78,12 @@ export function Turn({ turn, selected, onSelect, onRate }: Props) {
       </div>
     </section>
   )
+}
+
+// 누르기 전에 있던 선택은 마우스를 누를 때 풀리므로, 클릭 시점에 남은 선택은 방금 드래그한 것이다
+function hasTextSelection(): boolean {
+  const selection = window.getSelection()
+  return !!selection && !selection.isCollapsed && selection.toString().trim() !== ''
 }
 
 // 파이프라인이 답하는 데 걸린 시간. 비교 답변의 걸린 시간과 견주어 볼 수 있다
