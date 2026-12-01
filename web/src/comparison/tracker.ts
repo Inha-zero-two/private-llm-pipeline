@@ -1,5 +1,6 @@
 // 비교 상태 관리. 화면(React)과 상관없이 서버의 결과와 실시간 이벤트를 모은다.
 
+import { createTextBuffer, nextFrame, type Schedule } from '../lib/textBuffer.ts'
 import { comparisonApi } from './api.ts'
 import type {
   ChatComparisons,
@@ -18,10 +19,13 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
 }
 
-export function createTracker(recoverMs = RECOVER_MS) {
+/** schedule: 모아 둔 답변 토큰을 반영할 때. 기본은 다음 화면 프레임 */
+export function createTracker(recoverMs = RECOVER_MS, schedule: Schedule = nextFrame) {
   let state = EMPTY
   const listeners = new Set<() => void>()
   let source: EventSource | null = null
+  /** 받고 있는 실행의 아직 반영하지 않은 토큰 */
+  let tokens: ReturnType<typeof createTextBuffer<ComparisonKind>> | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   /** 받고 있는 실행 */
   let following: RunningComparison | null = null
@@ -50,6 +54,8 @@ export function createTracker(recoverMs = RECOVER_MS) {
 
   const close = () => {
     clearTimeout(timer)
+    tokens?.clear()
+    tokens = null
     source?.close()
     source = null
     following = null
@@ -117,9 +123,25 @@ export function createTracker(recoverMs = RECOVER_MS) {
     set({ running: target })
     const events = new EventSource(comparisonApi.eventsUrl(target.runId))
     source = events
+    // 토큰마다 구독자(화면 전체)를 깨우지 않고 프레임마다 두 모델 몫을 한 번에 반영한다 (#84)
+    const buffer = createTextBuffer<ComparisonKind>(
+      (texts) =>
+        updateChat(target.chatId, (chat) => ({
+          ...chat,
+          items: chat.items.map((i) => {
+            const text = i.runId === target.runId ? texts[i.kind] : undefined
+            return text === undefined ? i : { ...i, answer: (i.answer ?? '') + text }
+          }),
+        })),
+      schedule,
+    )
+    tokens = buffer
     const on = (name: string, handle: (data: never) => void) =>
       events.addEventListener(name, (e) => {
-        if (source === events) handle(JSON.parse((e as MessageEvent<string>).data) as never)
+        if (source !== events) return
+        // 다른 이벤트보다 먼저 온 토큰을 먼저 반영해 순서를 지킨다
+        if (name !== 'token') buffer.flush()
+        handle(JSON.parse((e as MessageEvent<string>).data) as never)
       })
     // 다시 연결되면 snapshot이 새로 온다. 이어 붙이지 않고 덮어쓴다
     on('snapshot', ({ items }: { items: ComparisonItem[] }) => {
@@ -129,9 +151,7 @@ export function createTracker(recoverMs = RECOVER_MS) {
         items: [...chat.items.filter((i) => i.runId !== target.runId), ...items],
       }))
     })
-    on('token', ({ kind, text }: { kind: ComparisonKind; text: string }) =>
-      updateItem(target, kind, (i) => ({ ...i, answer: (i.answer ?? '') + text })),
-    )
+    on('token', ({ kind, text }: { kind: ComparisonKind; text: string }) => buffer.push(kind, text))
     on('result', (item: ComparisonItem) => updateItem(target, item.kind, () => item))
     on('done', () => finish(target))
     events.addEventListener('error', () => {
