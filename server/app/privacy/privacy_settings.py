@@ -160,8 +160,12 @@ class PrivacySettings:
 
     def apply_to_table(
         self, run_id: int, pd_table: PDTable, setting: PrivacySetting | None = None
-    ) -> None:
-        """실행 시작 시 고정된 설정으로 전체 테이블을 평가하고 영구 상태를 저장한다."""
+    ) -> dict[int, int]:
+        """실행 시작 시 고정된 설정으로 전체 테이블을 평가하고 영구 상태를 저장한다.
+
+        모니터 표시용으로 규칙이 적용된 항목의 {개인정보 ID: 규칙 번호}를 반환한다.
+        규칙에 대응하지 않았거나 대응 결과가 올바르지 않은 항목은 넣지 않는다.
+        """
         # 이전 실행의 허용이나 임시 동의가 새 실행으로 넘어가지 않게 먼저 금지한다.
         for item in pd_table:
             item.allowed = False
@@ -170,6 +174,7 @@ class PrivacySettings:
             setting = self._chat_manager.load_run_setting(run_id)
         chat_id = self._chat_manager.get_run(run_id).chat_id
         decisions = [item.model_copy(deep=True) for item in pd_table]
+        applied: dict[int, int] = {}
         if setting.rules and pd_table:
             match_input = json.dumps(
                 {
@@ -213,11 +218,14 @@ class PrivacySettings:
                     item = decisions[index]
                     item.allowed = self.is_allowed(match, setting.rules)
                     item.allowed_by = "setting" if match.rules else "none"
+                    if match.rules and item.pd_id is not None:
+                        applied[item.pd_id] = match.rules[0]
         self._chat_manager.update_pd_allowed(chat_id, decisions)
         # 저장 실패 시 메모리에서만 허용되는 상태를 방지한다.
         for item, decision in zip(pd_table, decisions, strict=True):
             item.allowed = decision.allowed
             item.allowed_by = decision.allowed_by
+        return applied
 
     @staticmethod
     def _valid_matches(

@@ -260,9 +260,11 @@ def test_apply_uses_run_setting_and_saves_table() -> None:
     pd_table = table()
     pd_table[2].allowed, pd_table[2].allowed_by = True, "consent"  # 이전 실행의 동의
 
-    privacy.apply_to_table(5, pd_table)
+    applied = privacy.apply_to_table(5, pd_table)
 
     assert runner.calls == [(5, PromptIdx.MATCH_RULES, CHAT_ID, False)]
+    # 모니터 표시용: 규칙이 적용된 항목만 {개인정보 ID: 규칙 번호}
+    assert applied == {11: 0, 12: 1}
     assert [(i.allowed, i.allowed_by) for i in pd_table] == [
         (True, "setting"),
         (False, "setting"),
@@ -277,7 +279,7 @@ def test_apply_without_rules_skips_model_and_denies_all() -> None:
     privacy, store, runner = make()
     pd_table = table()
     pd_table[0].allowed = True
-    privacy.apply_to_table(5, pd_table)
+    assert privacy.apply_to_table(5, pd_table) == {}
     assert runner.calls == []
     assert all(not i.allowed and i.allowed_by == "none" for i in pd_table)
     assert len(store.updates) == 1
@@ -294,7 +296,7 @@ def test_apply_invalid_matches_deny_only_those_items() -> None:
     ]
     privacy, _, _ = make(ok(matches), store=store)
     pd_table = table()
-    privacy.apply_to_table(5, pd_table)
+    assert privacy.apply_to_table(5, pd_table) == {11: 0}  # 오류 항목은 적용 규칙 없음
     assert [i.allowed for i in pd_table] == [True, False, False]
 
 

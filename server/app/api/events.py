@@ -33,6 +33,7 @@ SCREEN_EVENTS = frozenset(
         "frontier_result",
         "consent_request",
         "consent_result",
+        "stage_result",
         *TERMINAL_EVENTS,
     }
 )

@@ -354,3 +354,43 @@ test('a stage left open without a terminal event is closed at the run end time',
   assert.equal(unknown.stages.ANSWER.ms, null)
   assert.equal(stageElapsed({ ...closed.stages.JUDGE, state: 'active', enteredAt: null }, 0), null)
 })
+
+test('stage results attach to their stage with the judge round and never become log lines', () => {
+  const item = { pdId: 3, text: '27세', category: 2 }
+  let value = applyEvent(state(), 'stage_result', { stage: 'DETECT', items: [item] }, 2)
+  value = applyEvent(value, 'stage_result', { stage: 'NEEDS', needs: ['경력'] }, 3)
+  value = applyEvent(
+    value,
+    'stage_result',
+    { stage: 'JUDGE', enough: false, need: ['경력'], needConsent: false, consentItems: [] },
+    4,
+  )
+  value = applyEvent(
+    value,
+    'stage_result',
+    { stage: 'GUARD', attempt: 1, passed: false, hits: [item], createdAt: '2026-12-01T00:00:00Z' },
+    5,
+  )
+  value = applyEvent(
+    value,
+    'stage_result',
+    { stage: 'JUDGE', enough: true, need: [], needConsent: false, consentItems: [] },
+    6,
+  )
+  assert.deepEqual(
+    value.outputs.map((o) => [o.stage, o.loop]),
+    [
+      ['DETECT', 0],
+      ['NEEDS', 0],
+      ['JUDGE', 1],
+      ['GUARD', 1],
+      ['JUDGE', 2],
+    ],
+  )
+  assert.equal(value.outputs[3].hits[0].text, '27세')
+  assert.equal('createdAt' in value.outputs[3], false)
+  assert.equal(value.events.length, 0)
+  // 재생으로 같은 이벤트가 다시 와도 한 번만 남고, 모르는 단계는 무시한다
+  assert.deepEqual(applyEvent(value, 'stage_result', { stage: 'DETECT', items: [] }, 2), value)
+  assert.deepEqual(applyEvent(value, 'stage_result', { stage: 'ANSWER' }, 9), value)
+})

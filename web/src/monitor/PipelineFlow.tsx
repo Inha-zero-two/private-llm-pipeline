@@ -7,7 +7,8 @@ import {
   type StageId,
   type StageView,
 } from './pipeline'
-import type { Consent, Query, RunDetail } from './types'
+import { StageOutput } from './StageOutputs'
+import type { Consent, Query, RunDetail, StageRecord } from './types'
 import styles from './Monitor.module.css'
 
 const GROUPS = [
@@ -32,9 +33,8 @@ export function PipelineFlow({
   queries,
   selected,
   onSelect,
-  pending,
   consents,
-  onConsents,
+  outputs,
   status,
   endLabel,
   now,
@@ -46,9 +46,10 @@ export function PipelineFlow({
   queries: Query[]
   selected: number
   onSelect: (index: number) => void
-  pending: Consent[]
-  consents: number
-  onConsents: () => void
+  /** 이 실행의 공개 동의 요청 전체(대기 포함) */
+  consents: Consent[]
+  /** 단계별 산출물(stage_result) */
+  outputs: StageRecord[]
   status: string
   endLabel: string | null
   now: number
@@ -95,18 +96,8 @@ export function PipelineFlow({
         return null
       case 'CONSENT':
         if (node.state === 'waiting')
-          return (
-            <span className={styles.flowWaiting}>
-              기존 화면에서 응답 대기 ·{' '}
-              {pending.flatMap((c) => c.items.map((i) => `${i.label}: ${i.text}`)).join(', ')}
-            </span>
-          )
-        if (consents)
-          return (
-            <button className={styles.flowLink} onClick={onConsents}>
-              동의 기록 {consents}건 보기
-            </button>
-          )
+          return <span className={styles.flowWaiting}>기존 화면에서 응답 대기</span>
+        if (consents.length) return `동의 요청 ${consents.length}건`
         return finished ? null : '추가 개인정보가 필요할 때만'
       case 'WRITE':
         return node.visits > 1 ? `${node.visits}회 작성` : null
@@ -173,6 +164,10 @@ export function PipelineFlow({
                   <div className={styles.flowBody}>
                     <strong>{stage.label}</strong>
                     {sub && <small>{sub}</small>}
+                    {/* 단계 산출물은 요약 문구(small) 아래에 블록으로 붙인다 */}
+                    {!skipped && (
+                      <StageOutput id={stage.id} outputs={outputs} consents={consents} />
+                    )}
                   </div>
                   <div className={styles.flowTimes}>
                     {node.visits > 0 && <time>{formatMs(ms)}</time>}

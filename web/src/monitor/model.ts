@@ -1,4 +1,12 @@
-import type { Consent, MonitorEvent, MonitorState, Query, RunDetail } from './types.ts'
+import type {
+  Consent,
+  MonitorEvent,
+  MonitorState,
+  Query,
+  RunDetail,
+  StageOutput,
+  StageRecord,
+} from './types.ts'
 
 export const emptyMonitor = (): MonitorState => ({
   run: null,
@@ -6,6 +14,7 @@ export const emptyMonitor = (): MonitorState => ({
   question: '',
   step: null,
   events: [],
+  outputs: [],
   connection: 'loading',
   connectionMessage: null,
 })
@@ -26,6 +35,7 @@ export function applyEvent(
     state.events.some((e) => e.id === id)
   )
     return state
+  if (type === 'stage_result') return applyStageResult(state, data, id)
   let run = { ...state.run }
   let step = state.step
   const at = typeof data.createdAt === 'string' ? data.createdAt : null
@@ -128,6 +138,21 @@ export function applyEvent(
     step,
     events: [...state.events, { id, type, text, source, round, stage, createdAt: at }],
   }
+}
+
+const STAGE_OUTPUTS = new Set(['DETECT', 'MATCH_RULES', 'NEEDS', 'JUDGE', 'GUARD'])
+
+/** 단계 산출물은 로그 줄을 만들지 않고 해당 단계 노드에만 붙인다. */
+function applyStageResult(state: MonitorState, data: Data, id: number): MonitorState {
+  if (typeof data.stage !== 'string' || !STAGE_OUTPUTS.has(data.stage)) return state
+  if (state.outputs.some((o) => o.id === id)) return state
+  const judged = state.outputs.filter((o) => o.stage === 'JUDGE').length
+  // 판단 결과는 자기 순회 번호, 누출 검사는 직전 판단의 순회 번호를 쓴다.
+  const loop = data.stage === 'JUDGE' ? judged + 1 : judged
+  const output: Data = { ...data }
+  delete output.createdAt
+  const record = { ...(output as StageOutput), id, loop } as StageRecord
+  return { ...state, outputs: [...state.outputs, record] }
 }
 
 export function mergeDetail(state: MonitorState, run: RunDetail): MonitorState {

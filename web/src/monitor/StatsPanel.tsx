@@ -88,8 +88,10 @@ export function StatsPanel({
 }
 
 function StatsBody({ stats }: { stats: RunStats }) {
-  const { privacy, consent } = stats
+  const { privacy } = stats
   const finished = stats.runs - stats.running
+  // 질문 하나 = 실행 하나. 진행 중인 실행은 횟수가 확정되지 않아 평균에서 뺀다.
+  const perRun = (total: number) => (finished > 0 ? (total / finished).toFixed(1) : '—')
   const parts = [
     { key: 'local', label: '로컬에만 보관', value: privacy.keptLocal },
     { key: 'consent', label: '동의 후 공개', value: privacy.releasedByConsent },
@@ -104,18 +106,17 @@ function StatsBody({ stats }: { stats: RunStats }) {
           <dt>평균 실행 시간</dt>
           <dd>{stats.avgRunMs === null ? '—' : formatMs(stats.avgRunMs)}</dd>
         </div>
-        <div>
-          <dt>외부 질의</dt>
+        <div title="종료된 질문 하나당 평균 · 작은 글씨는 전체 합계">
+          <dt>질문당 외부 질의</dt>
           <dd>
-            {stats.frontierQueries}회
-            {finished > 0 && (
-              <small>종료된 실행당 {(stats.frontierQueries / finished).toFixed(1)}회</small>
-            )}
+            {perRun(stats.frontierQueries)}회<small>전체 {stats.frontierQueries}회</small>
           </dd>
         </div>
-        <div>
-          <dt>누출 검사 재작성</dt>
-          <dd>{stats.regenerations}회</dd>
+        <div title="종료된 질문 하나당 평균 · 작은 글씨는 전체 합계">
+          <dt>질문당 누출 검사 재작성</dt>
+          <dd>
+            {perRun(stats.regenerations)}회<small>전체 {stats.regenerations}회</small>
+          </dd>
         </div>
         <div>
           <dt>외부 모델 비용</dt>
@@ -123,75 +124,52 @@ function StatsBody({ stats }: { stats: RunStats }) {
         </div>
       </dl>
       <div className={styles.statCards}>
-        <article className={styles.statCard} aria-label="개인정보 보호">
+        <article className={styles.statCard} data-wide="true" aria-label="개인정보 보호">
           <h3>개인정보 보호</h3>
           {privacy.detected ? (
-            <>
-              <p className={styles.hero}>
-                {percent(privacy.keptLocal, privacy.detected)}
-                <span>%</span>
-              </p>
-              <p className={styles.heroCaption}>
-                검출 {privacy.detected}건 중 {privacy.keptLocal}건은 외부로 보내지 않음
-              </p>
-              <div
-                className={styles.segments}
-                role="img"
-                aria-label={parts.map((p) => `${p.label} ${p.value}건`).join(', ')}
-              >
-                {parts.map(
-                  (p) =>
-                    p.value > 0 && (
-                      <span
-                        key={p.key}
-                        data-part={p.key}
-                        style={{ flexGrow: p.value }}
-                        title={`${p.label} ${p.value}건 (${percent(p.value, privacy.detected)}%)`}
-                      />
-                    ),
-                )}
+            <div className={styles.privacyBody}>
+              <div>
+                <p className={styles.hero}>
+                  {percent(privacy.keptLocal, privacy.detected)}
+                  <span>%</span>
+                </p>
+                <p className={styles.heroCaption}>
+                  검출 {privacy.detected}건 중 {privacy.keptLocal}건은 외부로 보내지 않음
+                </p>
               </div>
-              <ul className={styles.legend}>
-                {parts.map((p) => (
-                  <li key={p.key} data-part={p.key}>
-                    {p.label} <b>{p.value}</b>
-                  </li>
-                ))}
-              </ul>
-              <p className={styles.counterfactual}>
-                질문 원문을 그대로 보냈다면 {privacy.detected}건 모두 외부로 전송
-              </p>
-            </>
+              <div className={styles.privacyDetail}>
+                <div
+                  className={styles.segments}
+                  role="img"
+                  aria-label={parts.map((p) => `${p.label} ${p.value}건`).join(', ')}
+                >
+                  {parts.map(
+                    (p) =>
+                      p.value > 0 && (
+                        <span
+                          key={p.key}
+                          data-part={p.key}
+                          style={{ flexGrow: p.value }}
+                          title={`${p.label} ${p.value}건 (${percent(p.value, privacy.detected)}%)`}
+                        />
+                      ),
+                  )}
+                </div>
+                <ul className={styles.legend}>
+                  {parts.map((p) => (
+                    <li key={p.key} data-part={p.key}>
+                      {p.label} <b>{p.value}</b>
+                    </li>
+                  ))}
+                </ul>
+                <p className={styles.counterfactual}>
+                  질문 원문을 그대로 보냈다면 {privacy.detected}건 모두 외부로 전송
+                </p>
+              </div>
+            </div>
           ) : (
             <p className={styles.statEmpty}>검출된 개인정보가 아직 없습니다.</p>
           )}
-        </article>
-
-        <article className={styles.statCard} aria-label="공개 동의 응답">
-          <h3>공개 동의 응답</h3>
-          {consent.categories.length ? (
-            <ul className={styles.meters}>
-              {consent.categories.map((c) => (
-                <li key={c.category} title={`${c.label}: ${c.total}건 중 ${c.allowed}건 공개 허용`}>
-                  <span>{c.label}</span>
-                  <span className={styles.meter}>
-                    <i style={{ width: `${percent(c.allowed, c.total)}%` }} />
-                  </span>
-                  <b>{percent(c.allowed, c.total)}%</b>
-                  <small>
-                    {c.allowed}/{c.total}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className={styles.statEmpty}>응답한 동의 요청이 아직 없습니다.</p>
-          )}
-          <p className={styles.statNote}>
-            항목별 공개 허용률 · 요청 {consent.requests}건
-            {consent.cancelled ? ` · 취소 ${consent.cancelled}건` : ''}
-            {consent.avgResponseMs !== null && ` · 평균 응답 ${formatMs(consent.avgResponseMs)}`}
-          </p>
         </article>
 
         <article className={styles.statCard} aria-label="실행 종료 사유">
