@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ApiError, backend, type RunHandle } from '@/backend'
 import type { RunHandlers } from '@/backend/types'
@@ -259,19 +259,24 @@ export default function App({ presentation = false }: Props) {
   const sending = sendState(currentChatId, runningChatId, comparison.running)
   const shownTurn = turnToShow(current?.turns ?? [], selectedRunId)
 
-  // 평가 결과를 그 질문에 반영한다 (서버에 저장한 뒤)
-  const patchRun = (chatId: string, runId: number, patch: Partial<Turn>) =>
-    updateChat(chatId, (c) => ({
-      ...c,
-      turns: c.turns.map((t) => (t.runId === runId ? { ...t, ...patch } : t)),
-    }))
-  const rate = async (runId: number, rating: Rating | null) => {
-    const chatId = currentChatId
-    if (chatId === null) return
-    if (rating) await feedbackApi.rate(runId, rating)
-    else await feedbackApi.clearRating(runId)
-    patchRun(chatId, runId, { rating })
-  }
+  // 평가 결과를 그 질문에 반영한다 (서버에 저장한 뒤).
+  // 질문은 memo로 그리므로, 답변을 받는 동안 함수가 바뀌어 모든 질문을 다시 그리지 않게 한다 (#84)
+  const rate = useCallback(
+    async (runId: number, rating: Rating | null) => {
+      const chatId = currentChatId
+      if (chatId === null) return
+      if (rating) await feedbackApi.rate(runId, rating)
+      else await feedbackApi.clearRating(runId)
+      setChats((cs) =>
+        cs.map((c) =>
+          c.id === chatId
+            ? { ...c, turns: c.turns.map((t) => (t.runId === runId ? { ...t, rating } : t)) }
+            : c,
+        ),
+      )
+    },
+    [currentChatId],
+  )
   // 응답을 기다리는 사이 다른 채팅을 열었으면 그 채팅에는 되돌리지 않는다
   const rejectedHere = rejected?.chatId === currentChatId ? rejected : null
   // 비교 때문에 막힌 안내는 그 비교가 끝나면 지운다

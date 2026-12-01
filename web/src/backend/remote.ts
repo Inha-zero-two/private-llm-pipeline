@@ -12,6 +12,7 @@ import type {
   Turn,
 } from '@/types'
 import type { Rating } from '../feedback/types.ts'
+import { createTextBuffer } from '../lib/textBuffer.ts'
 import { pipelineElapsed } from './elapsed.ts'
 import { ApiError, type Backend, type RunHandle, type RunHandlers } from './types.ts'
 
@@ -112,6 +113,10 @@ function follow(runId: number, h: RunHandlers): RunHandle {
   let consentItems: ConsentItem[] = []
   let lastId = 0
   let finished = false
+  // 답변 토큰은 모아서 프레임마다 한 번만 반영한다 (#84)
+  const tokens = createTextBuffer<'answer'>(({ answer }) =>
+    h.update((t) => ({ ...t, answer: t.answer + (answer ?? '') })),
+  )
 
   const finish = (
     notice: Notice | null,
@@ -121,6 +126,7 @@ function follow(runId: number, h: RunHandlers): RunHandle {
   ) => {
     if (finished) return
     finished = true
+    tokens.flush()
     source.close()
     h.update((t) => ({
       ...t,
@@ -146,6 +152,8 @@ function follow(runId: number, h: RunHandlers): RunHandle {
       const id = Number(msg.lastEventId)
       if (msg.lastEventId && id <= lastId) return
       if (msg.lastEventId) lastId = id
+      // 다른 이벤트보다 먼저 온 토큰을 먼저 반영해 순서를 지킨다
+      if (name !== 'token') tokens.flush()
       handle(JSON.parse(msg.data) as never)
     })
 
@@ -197,7 +205,7 @@ function follow(runId: number, h: RunHandlers): RunHandle {
       h.update((t) => ({ ...t, consents: [...t.consents, record] }))
     },
   )
-  on('token', (d: { text: string }) => h.update((t) => ({ ...t, answer: t.answer + d.text })))
+  on('token', (d: { text: string }) => tokens.push('answer', d.text))
   on('done', (d: { endReason: string; limited: string | null }) =>
     finish(noticeOf(d.endReason, null, d.limited), d.endReason),
   )
