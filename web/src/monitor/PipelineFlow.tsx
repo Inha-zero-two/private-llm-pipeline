@@ -225,6 +225,7 @@ export function PipelineFlow({
       ))}
       <div
         className={styles.flowEnd}
+        data-flow-end
         data-state={
           !finished ? 'idle' : failed ? 'error' : run?.endReason === 'stopped' ? 'stopped' : 'done'
         }

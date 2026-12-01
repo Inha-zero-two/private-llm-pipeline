@@ -59,7 +59,7 @@ function MonitorRun({
   const choose = (index: number) =>
     setSelection({ index, count, unseen: index === count - 1 ? false : selection.unseen })
   const query = queries[selected]
-  const flowRef = useFollowCurrent(pipeline)
+  const flowRef = useFollowCurrent(pipeline, terminal)
   const connectionLabel = {
     loading: '모니터 연결 중',
     connected: demo ? '데모 연결 정상' : '모니터 연결 정상',

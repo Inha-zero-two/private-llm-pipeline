@@ -51,7 +51,7 @@ function PipelineRun({
 }) {
   const { run, runError, pending, now, log, pipeline, averages, elapsed, terminal, status } =
     useRunView(state, demo, hasTarget)
-  const flowRef = useFollowCurrent(pipeline)
+  const flowRef = useFollowCurrent(pipeline, terminal)
   const tone: Tone = !run
     ? 'idle'
     : runError

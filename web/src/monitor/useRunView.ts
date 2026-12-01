@@ -76,13 +76,27 @@ export function useRunView(state: MonitorState, demo: boolean, hasTarget: boolea
   }
 }
 
-/** 전개도가 길어 잘리면 현재 단계를 보이는 곳으로 옮긴다. 스크롤 영역에 ref를 붙인다. */
-export function useFollowCurrent(pipeline: PipelineView) {
+/**
+ * 전개도가 길어 잘리면 현재 단계를 보이는 곳으로 옮긴다. 스크롤 영역에 ref를 붙인다.
+ * - 진행 중: 현재 단계 노드. 단계 결과가 아래에 붙어 노드가 길어지면 결과 끝까지 다시 따라간다.
+ * - 종료 후: 종료 노드(결과와 종료 사유)까지 내려간다.
+ */
+export function useFollowCurrent(pipeline: PipelineView, finished: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    ref.current
-      ?.querySelector('[aria-current="step"]')
-      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [pipeline.current, pipeline.loops])
+    const box = ref.current
+    if (!box) return
+    const follow = () =>
+      box
+        .querySelector(finished ? '[data-flow-end]' : '[aria-current="step"]')
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    follow()
+    // 단계 결과·동의 기록·누출 검사 카드가 붙으면 전개도 높이가 바뀐다.
+    const content = box.firstElementChild
+    if (!content || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(follow)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [pipeline.current, pipeline.loops, finished])
   return ref
 }
