@@ -394,3 +394,38 @@ test('stage results attach to their stage with the judge round and never become 
   assert.deepEqual(applyEvent(value, 'stage_result', { stage: 'DETECT', items: [] }, 2), value)
   assert.deepEqual(applyEvent(value, 'stage_result', { stage: 'ANSWER' }, 9), value)
 })
+
+test('guard checks group per outgoing request and judges know how many queries came before', async () => {
+  const { guardRounds, answeredBefore } = await import('../src/monitor/stageRounds.ts')
+  const item = { pdId: 34, text: '가상질환', category: 1 }
+  const guard = (id, loop, attempt, passed) => ({
+    id,
+    loop,
+    stage: 'GUARD',
+    attempt,
+    passed,
+    hits: passed ? [] : [item],
+  })
+  // 판단 1 → 차단·통과(1회차) / 판단 2 → 동의 후 차단·통과(2회차) / 판단 3 → 차단(진행 중)
+  const outputs = [
+    { id: 1, loop: 0, stage: 'NEEDS', needs: [] },
+    guard(2, 1, 1, false),
+    guard(3, 1, 2, true),
+    guard(4, 2, 1, false),
+    guard(5, 2, 2, true),
+    guard(6, 3, 1, false),
+  ]
+  const rounds = guardRounds(outputs)
+  assert.deepEqual(
+    rounds.map((r) => [r.loop, r.round, r.checks.map((c) => c.attempt)]),
+    [
+      [1, 1, [1, 2]],
+      [2, 2, [1, 2]],
+      [3, null, [1]],
+    ],
+  )
+  assert.deepEqual(
+    [1, 2, 3].map((loop) => answeredBefore(rounds, loop)),
+    [0, 1, 2],
+  )
+})

@@ -567,6 +567,53 @@
   flex-direction: column;
   gap: 6px;
 }
+/* 누출 검사: 외부 질의 요청문 하나가 카드 하나 */
+.guardList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.guardEntry {
+  padding: 7px 9px;
+  border: 1px solid #33475b;
+  border-left: 3px solid var(--monitor-green);
+  border-radius: 4px;
+  background: #111e2b;
+}
+.guardEntry[data-result='pending'] {
+  border-left-color: var(--node-wait);
+}
+.guardEntry h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin: 0 0 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2edf7;
+}
+.guardEntry h4 span {
+  font-weight: 500;
+  color: var(--monitor-green);
+}
+.guardEntry[data-result='pending'] h4 span {
+  color: var(--node-wait);
+}
+/* 드러난 항목은 판정 아래 줄에 모아 둔다 */
+.guardEntry .outRows small {
+  flex-basis: 100%;
+  padding-left: 10px;
+}
+.earlier {
+  padding: 0 4px;
+  border: 1px solid #4a5d72;
+  border-radius: 3px;
+  font-size: 9px;
+  font-style: normal;
+  color: #9bafc3;
+}
 .rounds {
   display: flex;
   flex-wrap: wrap;

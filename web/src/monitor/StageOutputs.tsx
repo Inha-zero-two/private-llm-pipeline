@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { CATEGORY_LABEL, type PDCategory } from '../types'
 import type { StageId } from './pipeline'
+import { answeredBefore, guardRounds, type GuardRound } from './stageRounds'
 import type { Consent, StageItem, StageRecord, StageRule } from './types'
 import styles from './Monitor.module.css'
 
@@ -32,15 +33,6 @@ function ruleLabel(rule: StageRule | undefined): string {
   if (!rule) return '규칙 정보 없음'
   const scope = rule.scope === 'category' ? ' (분류 전체)' : ''
   return `“${rule.target}”${scope} ${rule.action === 'allow' ? '허용' : '금지'}`
-}
-
-/** 반복 묶음의 결과가 여러 판단에 걸치면 몇 번째 판단 뒤의 결과인지 앞에 붙인다.
- * 외부 질의 영역의 "n회차"(외부 모델에 물은 횟수)와 헷갈리지 않게 "회차"를 쓰지 않는다. */
-function roundLabel(record: StageRecord, multi: boolean, attempt?: number): string {
-  const parts = []
-  if (multi) parts.push(`${record.loop}번째 판단 후`)
-  if (attempt !== undefined) parts.push(`${attempt}차 요청문`)
-  return parts.join(' · ')
 }
 
 function Detect({ out }: { out: Of<'DETECT'> }) {
@@ -91,12 +83,19 @@ function Needs({ out }: { out: Of<'NEEDS'> }) {
   )
 }
 
-function Judge({ outs, multi }: { outs: Of<'JUDGE'>[]; multi: boolean }) {
+/** 판단은 외부 질의마다 그 전에 한 번씩 한다. 몇 번째 판단인지와 그때까지 보낸 외부 질의 수를 붙인다. */
+function judgeLabel(loop: number, answered: number): string {
+  return `${loop}번째 판단 · ${answered ? `외부 질의 ${answered}회 후` : '외부 질의 전'}`
+}
+
+function Judge({ outs, rounds }: { outs: Of<'JUDGE'>[]; rounds: GuardRound[] }) {
   return (
     <ul className={styles.outRows}>
       {outs.map((out) => (
         <li key={out.id}>
-          {multi && <span className={styles.outRound}>{out.loop}번째 판단</span>}
+          <span className={styles.outRound}>
+            {judgeLabel(out.loop, answeredBefore(rounds, out.loop))}
+          </span>
           <b data-answer={out.enough}>{out.enough ? 'YES · 답변 가능' : 'NO · 정보 부족'}</b>
           {!out.enough && out.need.length > 0 && <small>부족한 정보: {out.need.join(', ')}</small>}
           {out.needConsent && out.consentItems.length > 0 && (
@@ -113,24 +112,53 @@ function Judge({ outs, multi }: { outs: Of<'JUDGE'>[]; multi: boolean }) {
   )
 }
 
-function Guard({ outs, multi }: { outs: Of<'GUARD'>[]; multi: boolean }) {
+/**
+ * 누출 검사를 외부 질의 요청문별 카드로 묶는다. 카드 하나가 외부 질의 한 회차의 요청문이고,
+ * 안에는 차수별 검사 결과(차단이면 요청문에 드러난 비공개 항목)가 들어간다.
+ */
+function Guard({ rounds, current }: { rounds: GuardRound[]; current: Set<number> | null }) {
   return (
-    <ul className={styles.outRows}>
-      {outs.map((out) => (
-        <li key={out.id}>
-          <span className={styles.outRound}>{roundLabel(out, multi, out.attempt)}</span>
-          <b data-allow={out.passed}>{out.passed ? '통과 · 전송 가능' : '차단 · 다시 작성'}</b>
-          {out.hits.length > 0 && (
-            <small className={styles.outInline}>
-              드러난 항목:{' '}
-              {out.hits.map((item) => (
-                <Item key={item.pdId} item={item} />
-              ))}
-            </small>
-          )}
-        </li>
+    <div className={styles.guardList}>
+      {rounds.map((round) => (
+        <article
+          key={round.checks[0].id}
+          className={styles.guardEntry}
+          data-result={round.round === null ? 'pending' : 'sent'}
+        >
+          <h4>
+            {round.round === null ? '다음 외부 질의 요청문' : `외부 질의 ${round.round}회차 요청문`}
+            <span>
+              {round.round === null
+                ? '통과 전'
+                : round.checks.length > 1
+                  ? `${round.checks.length - 1}번 다시 써서 전송`
+                  : '바로 전송'}
+            </span>
+          </h4>
+          <ul className={styles.outRows}>
+            {round.checks.map((out) => (
+              <li key={out.id}>
+                <span className={styles.outRound}>{out.attempt}차 작성</span>
+                <b data-allow={out.passed}>{out.passed ? '✓ 통과' : '✕ 차단 → 다시 작성'}</b>
+                {out.hits.length > 0 && (
+                  <small className={styles.outInline}>
+                    드러난 비공개 항목:{' '}
+                    {out.hits.map((item) => (
+                      <span key={item.pdId} className={styles.outInline}>
+                        <Item item={item} />
+                        {current && !current.has(item.pdId) && (
+                          <em className={styles.earlier}>이전 질문</em>
+                        )}
+                      </span>
+                    ))}
+                  </small>
+                )}
+              </li>
+            ))}
+          </ul>
+        </article>
       ))}
-    </ul>
+    </div>
   )
 }
 
@@ -202,7 +230,7 @@ export function StageOutput({
 function stageBody(id: StageId, outputs: StageRecord[]): ReactNode {
   const of = <S extends StageRecord['stage']>(stage: S) =>
     outputs.filter((o): o is Of<S> => o.stage === stage)
-  const multi = new Set(outputs.map((o) => o.loop)).size > 1
+  const rounds = guardRounds(outputs)
   switch (id) {
     case 'DETECT': {
       const out = of('DETECT').at(-1)
@@ -218,11 +246,14 @@ function stageBody(id: StageId, outputs: StageRecord[]): ReactNode {
     }
     case 'JUDGE': {
       const outs = of('JUDGE')
-      return outs.length ? <Judge outs={outs} multi={multi} /> : null
+      return outs.length ? <Judge outs={outs} rounds={rounds} /> : null
     }
     case 'GUARD': {
-      const outs = of('GUARD')
-      return outs.length ? <Guard outs={outs} multi={multi} /> : null
+      // 이번 질문에서 검출하지 않은 항목은 같은 채팅의 이전 질문에서 나온 것이다
+      // (검출 기록이 없는 실행은 구분하지 않는다)
+      const detect = of('DETECT').at(-1)
+      const current = detect ? new Set(detect.items.map((item) => item.pdId)) : null
+      return rounds.length ? <Guard rounds={rounds} current={current} /> : null
     }
     default:
       return null
