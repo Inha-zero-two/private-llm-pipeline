@@ -284,19 +284,18 @@ def test_planner_list_needs_with_and_without_chooser(tmp_path: Path) -> None:
 
 def test_real_prompt_files_schema_and_needs_split() -> None:
     prompts = PromptManager()
-    assert prompts.get_version() == "0.9"
+    assert prompts.get_version() == "0.10"
     needs_prompt = prompts.get_prompt(PromptIdx.NEEDS)
     assert "Example 1:" in needs_prompt
     assert "Example 2:" in needs_prompt
-    assert '{"needs": []}' in needs_prompt
-    assert "in the same language as the user's question" in needs_prompt
+    assert '{"needs": []}' not in needs_prompt
+    assert "exact same language as the user's question" in needs_prompt
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
-    assert chooser._version == "0.4"
+    assert chooser._version == "0.5"
     needs_candidates = chooser._candidates[PromptIdx.NEEDS.name]
     assert len(needs_candidates) == 29
-    direct_count = 0
     for candidate in needs_candidates:
         lines = candidate.prompt.splitlines()
         assert len(lines) == 3
@@ -306,11 +305,8 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
         payload = json.loads(lines[2].removeprefix("Output: "))
         needs = payload["needs"]
         assert isinstance(needs, list)
-        assert len(needs) == 0 or 2 <= len(needs) <= 4
+        assert 2 <= len(needs) <= 4
         assert all(isinstance(topic, str) and topic.strip() for topic in needs)
-        if not needs:
-            direct_count += 1
-    assert direct_count == 4
 
 
 def test_warmup_batches_candidates_and_retains_cache_order(tmp_path: Path) -> None:

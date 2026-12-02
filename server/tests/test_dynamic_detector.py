@@ -46,8 +46,8 @@ def test_detect_composes_examples_before_current_protection_rules(
     assert "+dyn:" in options["prompt_version"]
     assert "Example:" in prompt
     if setting is not None:
-        assert prompt.index("Additional protected targets") > prompt.rindex("Example:")
+        assert prompt.index("=== CUSTOM PROTECTED TARGETS") > prompt.rindex("Example:")
         assert "오로라 프로젝트" in prompt
         assert "0|1|2|3" in prompt
     else:
-        assert "Additional protected targets" not in prompt
+        assert "=== CUSTOM PROTECTED TARGETS" not in prompt

@@ -25,7 +25,7 @@ def test_guard_selects_using_both_forbidden_values_and_request(
     dynamic_chooser.build_prompt.assert_called_once_with(
         PromptIdx.GUARD, request.args[1], 2, run_id=7
     )
-    assert "0.[속성정보] 인하대" in request.args[1]
+    assert "[Forbidden List]\n0. 인하대" in request.args[1]
     assert "김하늘" not in request.args[1]
     assert "+dyn:" in request.kwargs["prompt_version"]
 

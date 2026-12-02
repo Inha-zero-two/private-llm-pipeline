@@ -23,14 +23,13 @@ def test_answer_streams_with_dynamic_examples_and_version(
     generator = AnswerGenerator(
         runner, dynamic_prompt_chooser=dynamic_chooser, dynamic_top_n=2
     )
-    assert list(generator.generate("지원동기 질문", "구성 방법", 7, 3)) == [
-        "지원동기는 ",
-        "경험과 연결하세요.",
-    ]
+    assert "".join(generator.generate("지원동기 질문", "구성 방법", 7, 3)) == (
+        "지원동기는 경험과 연결하세요."
+    )
     call = runner.manual_request.call_args
     dynamic_chooser.build_prompt.assert_called_once_with(
         PromptIdx.ANSWER, call.args[0], 2, run_id=7
     )
-    assert "[메모]\n구성 방법" in call.args[0]
+    assert "[Memo]\n구성 방법" in call.args[0]
     assert call.kwargs["stage"] == ErrorStage.ANSWER
     assert "+dyn:" in call.kwargs["prompt_version"]

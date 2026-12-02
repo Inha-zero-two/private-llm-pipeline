@@ -6,6 +6,7 @@ import asyncio
 from unittest.mock import Mock, call
 
 import pytest
+
 from app.data import memo_manager as memo_module
 from app.data.memo_manager import (
     COMPACTION_REMAINING_TOKENS,
@@ -86,8 +87,8 @@ def test_answers_are_collected_and_rendered_by_need(manager: MemoManager) -> Non
     }
     assert manager.read_all() == (
         "Question: Question\nNeeds:\n- need-a\n- need-b\nAnswers:\n"
-        "Need:\nneed-a\n원문:\n[답변 1]\nfirst answer\n[답변 2]\nsecond answer\n\n"
-        "Need:\nneed-b\n원문:\n[답변 1]\nother answer"
+        "Need:\nneed-a\nContent:\n[Answer 1]\nfirst answer\n[Answer 2]\nsecond answer\n\n"
+        "Need:\nneed-b\nContent:\n[Answer 1]\nother answer"
     )
 
 
@@ -147,8 +148,8 @@ def test_compaction_combines_answers_per_need_without_context(
             max_tokens=SUMMARY_MAX_TOKENS,
         )
         for text in [
-            "Need:\nneed-a\n원문:\n[답변 1]\nfirst long answer\n[답변 2]\nsecond long answer",
-            "Need:\nneed-b\n원문:\n[답변 1]\nother long answer",
+            "Need:\nneed-a\nContent:\n[Answer 1]\nfirst long answer\n[Answer 2]\nsecond long answer",
+            "Need:\nneed-b\nContent:\n[Answer 1]\nother long answer",
         ]
     ]
 
@@ -170,7 +171,7 @@ def test_new_reply_is_summarized_with_previous_summary(
 
     assert runner.request.call_count == 1
     assert runner.request.call_args.args[1] == (
-        "Need:\nneed-a\n원문:\n[답변 1]\nprevious summary\n[답변 2]\nnew detailed source"
+        "Need:\nneed-a\nContent:\n[Answer 1]\nprevious summary\n[Answer 2]\nnew detailed source"
     )
     assert manager._require_memo().answers == {"need-a": ["updated"], "need-b": []}
 
@@ -203,7 +204,7 @@ def test_stop_preserves_all_groups_and_skips_remaining_requests(
     """중지되면 남은 need를 요청하지 않고 압축 전 메모를 보존한다."""
     manager.set_needs(["need-a", "need-b", "need-c"])
     for need in manager._require_memo().needs:
-        manager.add_answer([need], "existing detailed answer")
+        manager.add_answer([need], f"{need} existing detailed answer")
     original = manager.read_all()
     runner.request.side_effect = [
         ("summary", True, 10, 1, "stop"),
@@ -281,10 +282,10 @@ def test_exact_compaction_threshold_continues_to_next_need(
     assert manager._remaining_tokens(manager.read_all()) > COMPACTION_REMAINING_TOKENS
 
 
-def test_multi_need_copy_is_included_in_total_limit(
+def test_shared_reply_is_counted_once_before_compaction(
     runner: Mock, prompt_manager: Mock
 ) -> None:
-    """한 답변이 여러 need에 저장되는 크기를 계산하고 충분해지면 즉시 멈춘다."""
+    """V5는 공유 답변을 본문 한 번과 참조로 표시해 불필요한 요약을 피한다."""
     manager = MemoManager(runner, prompt_manager, max_tokens=10_000)
     manager.start("run-1", "Question")
     manager.set_needs(["need-a", "need-b"])
@@ -293,10 +294,12 @@ def test_multi_need_copy_is_included_in_total_limit(
     manager.add_answer(["need-a", "need-b"], answer)
 
     assert manager._require_memo().answers == {
-        "need-a": ["summary"],
+        "need-a": [answer],
         "need-b": [answer],
     }
-    runner.request.assert_called_once()
+    runner.request.assert_not_called()
+    assert manager.read_all().count(answer) == 1
+    assert "same as [Answer 1] under 'need-a'" in manager.read_all()
     assert len(manager.read_all().split()) < 5000
 
 
@@ -471,7 +474,7 @@ def test_incoming_need_is_first_and_other_needs_are_skipped_when_room_is_ready(
 
     runner.request.assert_called_once()
     assert runner.request.call_args.args[1] == (
-        "Need:\nneed-b\n원문:\n[답변 1]\nsecond old source\n[답변 2]\nnew incoming source"
+        "Need:\nneed-b\nContent:\n[Answer 1]\nsecond old source\n[Answer 2]\nnew incoming source"
     )
     assert manager._require_memo().answers == {
         "need-a": ["first old source"],
@@ -516,12 +519,18 @@ def test_multiple_incoming_needs_are_prioritized_before_other_groups(
     """여러 need에 새 답변을 연결하면 입력 대상들을 먼저 압축한다."""
     manager.set_needs(["need-a", "need-b", "need-c"])
     for need in manager._require_memo().needs:
-        manager.add_answer([need], "one two three four five six seven eight")
+        manager.add_answer([need], f"{need} one two three four five six seven eight")
     targets = ["need-c", "need-a"]
-    candidate_size = len(
-        manager._format_memo(manager._with_answer(targets, "new")).split()
+    final_size = len(
+        manager._format_memo(
+            {need: [f"summary-{need}"] for need in manager._require_memo().needs}
+        ).split()
     )
-    manager._max_tokens = COMPACTION_REMAINING_TOKENS + candidate_size - 25 + 1
+    manager._max_tokens = COMPACTION_REMAINING_TOKENS + final_size + 1
+    runner.request.side_effect = [
+        (f"summary-{need}", True, 1, 1, "stop")
+        for need in ["need-c", "need-a", "need-b"]
+    ]
 
     manager.add_answer(targets, "new")
 
