@@ -14,7 +14,7 @@ from urllib.parse import quote
 import httpx
 from pydantic import BaseModel
 
-from ..config import ENV_FILE, read_env_file, setting
+from ..config import DEFAULT_DYNAMIC_TOP_N, ENV_FILE, read_env_file, setting
 from ..models.enums import PromptIdx
 from ..models.errors import (
     ErrorCode,
@@ -26,6 +26,7 @@ from ..models.errors import (
 from ..models.llm_results import ContextMode, FrontierReply
 
 if TYPE_CHECKING:
+    from ..data.dynamic_prompt_chooser import DynamicPromptChooser
     from ..data.prompt_manager import PromptManager
     from ..privacy.pd_detector import PDItem
 
@@ -99,6 +100,8 @@ class FrontierClient:
         self,
         prompt_manager: PromptManager | None = None,
         *,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
         api_key: str | None = None,
         base_url: str | None = None,
         model: str | None = None,
@@ -144,6 +147,8 @@ class FrontierClient:
         self._max_tokens = max_tokens
         self._transport = transport
         self.prompt_manager = prompt_manager
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
         # 설계서 변수: 프론티어 시스템 프롬프트 번호
         self.frontier_sys_prom_idx = PromptIdx.FRONTIER
         # 가장 최근 질의 기록
@@ -297,7 +302,7 @@ class FrontierClient:
         user_input = {"role": "user", "content": request_text}
         payload: dict[str, Any] = {
             "model": self.model,
-            "instructions": self._system_prompt(),
+            "instructions": self._system_prompt(run_id, request_text),
             "input": [*history, user_input],
             "max_output_tokens": self._max_tokens,
             "store": False,
@@ -357,8 +362,16 @@ class FrontierClient:
             model=self.model,
         )
 
-    def _system_prompt(self) -> str:
-        """FRONTIER 시스템 프롬프트. PromptManager가 없으면 빈 문자열."""
+    def _system_prompt(self, run_id: int | None = None, request_text: str = "") -> str:
+        """검사 완료된 요청문만 사용해 외부 전문가용 예시를 조립한다."""
+        if self._chooser is not None:
+            prompt, _ = self._chooser.build_prompt(
+                self.frontier_sys_prom_idx,
+                request_text,
+                self._dynamic_top_n,
+                run_id=run_id,
+            )
+            return prompt
         if self.prompt_manager is None:
             return ""
         return self.prompt_manager.get_prompt(self.frontier_sys_prom_idx)
