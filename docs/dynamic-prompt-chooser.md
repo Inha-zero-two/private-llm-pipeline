@@ -4,24 +4,27 @@
 
 **목적:** `PromptManager`가 보관하는 고정 시스템 프롬프트 뒤에 사용자 입력과 의미적으로 가장 유사한 후보 프롬프트(예: 도메인별 퓨샷 예시)를 CPU 임베딩 모델로 선택해 붙여 준다.
 
+**기준:** 최신 dev에 V5(`d491fa9232be792038a9fcf37d3e94c7c856b9ff`)와 #75의 선택기·기존 확장을 통합한다. V5의 기본 프롬프트 0~13은 문구와 고정 예시를 그대로 보존한다. 전 단계의 입력·동적 예시는 V5 계약에 맞추며 이전 PR #86의 예시를 그대로 덧붙이지 않는다.
+
 ## 파일 형식 (`server/app/prompts/dynamic_prompts.json`)
 
 - 최상위 키는 `version`과 `candidates` 두 개만 둔다.
 - `candidates`는 `PromptIdx` 단계 이름을 키로 하는 사전이며, 각 항목은 유사도 비교용 기준 문장(`query`)과 실제 프롬프트에 붙일 내용(`prompt`, 문자열 또는 줄 단위 문자열 배열)으로 구성한다.
-- `NEEDS` 고정 프롬프트에는 범용 예시 2개(외부 정보 필요 / 로컬 직답 가능 시 `{"needs": []}`)를 유지하고, 후보 풀은 PUPA 데이터셋 기반 도메인 유형과 일반 LLM 다빈도 질문 유형을 포괄하는 영어 퓨샷 예시(직답 가능 유형은 `{"needs": []}` 포함)로 구성한다. 다국어 임베딩으로 사용자 질문의 언어와 무관하게 유사한 예시를 선택해 뒤에 붙인다.
-- 확장 단계의 `query`에는 해당 예시의 실제 입력을 넣는다. 자연어 질문뿐 아니라 규칙 JSON, 금지 목록과 요청문, 질문과 메모 등 각 단계에서 받는 형식을 유지한다. `prompt`에는 같은 입력과 올바른 출력을 함께 기록한다. 실제 개인정보 대신 작성한 예시 데이터를 사용한다.
+- `NEEDS`는 V5에 따라 모든 후보가 2~4개 주제를 반환한다. 기존 후보 중 이메일·문장 다듬기·요약 요청에 빈 배열을 주던 4개를 수정했다. 기본 지시문은 실제 질문의 언어로 주제를 쓰도록 요구하며, 다국어 임베딩으로 유사한 예시를 선택한다.
+- 모든 단계의 `query`에는 해당 예시의 실제 입력을 넣는다. 자연어 질문뿐 아니라 규칙 JSON, 금지 목록과 요청문, 질문과 메모 등 각 단계에서 받는 형식을 유지한다. `prompt`에는 같은 입력과 올바른 출력을 함께 기록한다. 실제 개인정보 대신 작성한 예시 데이터를 사용한다.
+- 예시에는 판정에 필요한 수치·규칙·조건을 구체적으로 남기고 관계없는 배경은 줄인다. 한국어·영어·일본어 사례를 포함하며, 특정 언어의 예시가 실제 출력 언어를 바꾸는지는 생성 평가로 따로 확인한다.
 
 ```json
 {
-  "version": "0.4",
+  "version": "0.5",
   "candidates": {
     "NEEDS": [
       {
-        "query": "corporate strategy business plan market expansion competition analysis",
+        "query": "Compare TTL expiration and invalidation on writes.",
         "prompt": [
           "Example:",
-          "Input: ...",
-          "Output: {\"needs\": [...]}"
+          "Input: Compare TTL expiration and invalidation on writes.",
+          "Output: {\"needs\": [\"TTL expiration tradeoffs\", \"Write invalidation tradeoffs\"]}"
         ]
       }
     ]
@@ -48,29 +51,31 @@
 
 ## 적용 단계와 선택 입력
 
-기본 프롬프트 버전은 `0.9`, 후보 데이터 버전은 `0.4`다. `NEEDS` 29개를 유지하고 83개를 추가해 총 112개의 예시를 제공한다.
+기본 프롬프트 버전은 `0.10`, 후보 데이터 버전은 `0.5`다. NEEDS 29개를 포함해 총 130개의 예시를 제공한다. 이 중 DECIDE_CONTEXT 4개는 현재 실행 경로에서 사용하지 않는다.
 
 | 모듈 | 단계 | 선택에 사용하는 현재 입력 | 예시 수 |
 | --- | --- | --- | ---: |
-| PDDetector | DETECT | 질문 원문 | 8 |
+| PDDetector | DETECT | 질문 원문 | 10 |
 | Planner | NEEDS | 질문 원문 | 29 |
-| Planner | JUDGE | 질문·번호가 붙은 필요 정보·메모·개인정보 | 6 |
-| RequestWriter | WRITE | 질문·필요 정보·메모·허용/금지 개인정보 | 6 |
-| RequestWriter | REWRITE | 직전 요청문·누출 항목·필요 정보·허용 개인정보 | 5 |
-| LeakGuard | GUARD | 번호가 붙은 금지 목록·검사할 요청문 | 7 |
-| AnswerGenerator | ANSWER | 질문·수집한 메모 | 6 |
-| PrivacySettings | PARSE_RULES | 설정문 JSON | 7 |
-| PrivacySettings | MATCH_RULES | 개인정보 항목과 고정된 설정 규칙 JSON | 7 |
-| ConsentManager | CONSENT | 동의 후보와 필요 정보 JSON | 5 |
-| ConsentManager | INTERPRET_CONSENT | 동의 후보와 사용자 응답 JSON | 7 |
-| MemoManager | MEMO_SUMMARY | 해당 need와 그 need에 수집한 답변 | 5 |
-| ContextManager | CONTEXT_SUMMARY | 압축할 이전 대화 | 5 |
-| FrontierClient | FRONTIER | LeakGuard를 통과한 요청문 | 5 |
+| Planner | JUDGE | 질문·번호가 붙은 필요 정보·메모·개인정보 | 8 |
+| RequestWriter | WRITE | 질문·필요 정보·메모·허용/금지 개인정보 | 8 |
+| RequestWriter | REWRITE | 직전 요청문·누출 항목·필요 정보·허용 개인정보 | 6 |
+| LeakGuard | GUARD | 사전 검사 후 남은 금지 항목 최대 8개·검사할 요청문 | 8 |
+| AnswerGenerator | ANSWER | 질문·수집한 메모 | 7 |
+| PrivacySettings | PARSE_RULES | 설정문 JSON | 9 |
+| PrivacySettings | MATCH_RULES | 개인정보 항목과 고정된 설정 규칙 JSON | 9 |
+| ConsentManager | CONSENT | 동의 후보와 필요 정보 JSON | 6 |
+| ConsentManager | INTERPRET_CONSENT | 동의 후보와 사용자 응답 JSON | 8 |
+| MemoManager | MEMO_SUMMARY | 해당 need와 그 need에 수집한 답변 | 6 |
+| ContextManager | CONTEXT_SUMMARY | 압축할 이전 대화 | 6 |
+| FrontierClient | FRONTIER | LeakGuard를 통과한 요청문 | 6 |
 | 현재 미사용 | DECIDE_CONTEXT | 이전 대화와 새 요청 형식의 예시만 준비 | 4 |
 
 `DECIDE_CONTEXT`는 현재 모델을 호출하지 않는다. `FrontierClient.decide_context()`의 기존 need 비교를 유지한다. ChatManager, Main, PromptManager 등 모델에 판단을 요청하지 않는 모듈에는 추가 모델 호출이 필요하지 않다.
 
-`CONTEXT_SUMMARY`는 기존 번호 뒤의 `idx=14`로 추가한 대화 압축 전용 키다. `{target_tokens}`를 현재 압축 목표로 치환한다. 수집 답변을 need별로 압축하는 `MEMO_SUMMARY`와 역할이 다르다. 기존 프롬프트 파일의 필수 키 0~13은 그대로 유지하며, 선택기가 없는 ContextManager는 기존 내장 압축 지시문을 사용한다.
+`CONTEXT_SUMMARY`는 기존 번호 뒤의 `idx=14`로 추가한 대화 압축 전용 키다. V5의 내장 압축 지시문을 같은 내용으로 등록하고 `{target_tokens}`를 현재 목표로 치환한다. 고정 경로의 내장 지시문과 동적 경로의 기본 부분이 동일한지 테스트한다. need별 수집 답변을 압축하는 MEMO_SUMMARY와 역할이 다르다.
+
+V5 입력 헤더는 `[Question]`, `[Required Info]`, `[Memo]`, `[Personal Data]`처럼 영어로 통일한다. 헤더의 언어가 사용자 질문·답변의 언어를 바꾸는 것은 아니다. 메모 본문은 `Need:` / `Content:` / `[Answer N]` 형식을 사용한다.
 
 ## 조립과 의존성 주입
 
@@ -89,9 +94,12 @@ writer = RequestWriter(
 테스트·QA에서 `runner_factory` 또는 `frontier_factory`를 교체할 경우 전달되는 `dynamic_prompt_chooser`, `dynamic_top_n` 키워드를 받아 생성자에 넘겨야 한다. `prompt_chooser_factory(prompts, chat_manager)` 계약은 그대로다.
 
 - DETECT는 먼저 예시를 결합한 뒤 현재 실행의 추가 보호 규칙을 붙인다. 예시와 사용자 규칙을 함께 보존하고 category 3 검출 조건도 유지한다.
+- JUDGE 예시는 답변이 없는 첫 라운드에서 `enough=false`, `needConsent=false`와 모든 need 인덱스를 반환한다. 수집 답변으로 충분한 가명·빈칸 초안은 완료로 처리하고, 이미 수집한 답변이 보호 정보 때문에 구체화되지 못했을 때만 필요한 동의를 요청한다.
+- GUARD는 V5의 결정론적 일치 검사를 먼저 적용한다. 남은 항목을 최대 8개씩 나누고 각 묶음의 실제 입력으로 예시를 선택한다. 묶음별 0부터 시작하는 인덱스를 PDId로 바꾼 후 사전 검출 결과와 원래 순서로 합친다. 예시의 `check`와 `hits`도 일치해야 한다.
+- MATCH_RULES 예시는 category 3을 범용 숫자·나머지 정보 허용으로 공개하지 않는다. PARSE_RULES의 ‘X만 허용’과 ‘X만 금지하고 나머지 허용’을 구분하는 예시를 포함한다.
 - WRITE/REWRITE는 예시를 포함한 최종 시스템 프롬프트로 입력 예산을 계산한다. 메모·대화 요약도 동적으로 조립한 프롬프트의 실제 예산을 검사하며 원문을 잘라내지 않는다.
 - CONSENT와 INTERPRET_CONSENT는 이전 대화 없이 호출한다. 비동기 동의 해석의 선택·추론은 작업 스레드에서 수행한다. 빠른 전체 허용·거절 버튼은 모델과 임베딩을 호출하지 않는다.
-- ANSWER는 선택한 지시문으로 기존 토큰 스트리밍을 유지한다. `manual_request(prompt_version=...)`를 통해 조립 버전을 `llm_call` 로그에 남긴다.
+- ANSWER는 선택한 지시문으로 V5의 수식 정리·스트리밍·길이 초과 복구를 유지한다. 일반 응답과 긴 메모의 두 생성 경로 모두 `manual_request(prompt_version=...)`로 조립 버전을 기록한다. V5의 줄 단위 처리 때문에 수신 토큰 조각과 화면으로 나가는 조각의 경계는 같지 않을 수 있다.
 - FRONTIER의 선택 입력에는 검사된 요청문만 전달한다. 로컬 질문 원문이나 개인정보 테이블은 선택 입력과 외부 시스템 프롬프트에 추가하지 않는다.
 
 ## 장애 폴백과 로그 기록
@@ -108,15 +116,18 @@ writer = RequestWriter(
 uv sync --locked
 uv run ruff check .
 uv run ruff format --check .
-uv run pytest -q tests ../tests/server
+uv run pytest -q tests
+uv run pytest -q ../tests/server
 ```
 
 - 전체 예시 출력은 기존 파서로 검사하고, 개인정보 원문 포함 여부·필요 정보 인덱스·규칙 인덱스·동의 ID가 각 예시 입력을 참조하는지 확인한다.
 - 모든 단계에서 선택된 예시의 격리와 임베딩 장애 폴백을 확인한다. 확장 후보의 사전 계산은 배치 크기와 캐시 순서도 검사한다.
 - 실제 Runner·파서·DB·API를 연결해 공통 후보 개수, 비활성화, 동의·재작성, 스트리밍과 버전 로그를 검증한다. QA 하네스의 모델 대역도 결합된 프롬프트를 인식하며 외부 다운로드 없이 실행한다.
-- 실제 CPU ONNX 임베딩으로 확장 단계별 한국어 대표 입력 13건을 점검했다. 기대한 예시가 각 입력의 상위 3개 후보에 모두 포함됐다. 이는 소규모 검색 점검이며 실제 LLM 답변 품질 평가는 별도로 수행해야 한다.
+- V5 기본 프롬프트 0~13의 승인된 내용 해시를 검사한다. NEEDS의 2~4개 주제, JUDGE의 라운드·동의 경계, GUARD의 모든 항목 판정과 hits 일치, category 3 허용 금지, 메모 형식 및 스트리밍 복구 버전 전달을 검사한다.
 
-2026-12-02 검증 결과: 서버·공용 테스트 667개와 Llama 어댑터 테스트 93개가 통과했다. 서버와 어댑터의 Ruff·포맷 검사도 통과했다. Windows에서 어댑터 TLS 테스트를 실행할 때는 임시 인증서 생성용 OpenSSL 실행 파일이 PATH에 있어야 한다.
+V5가 추가한 서버 메모 테스트와 기존 공용 메모 테스트의 파일 이름이 같으므로 두 묶음은 별도 pytest 프로세스로 실행한다. Windows에서 어댑터 TLS 테스트를 실행할 때는 임시 인증서 생성용 OpenSSL 실행 파일이 PATH에 있어야 한다. 이전 버전의 테스트·생성 결과를 현재 V5 성능으로 해석하지 않는다.
+
+2026-12-03 V5 통합판 검증: 서버 702개·공용 38개·어댑터 93개 테스트 통과. 서버·공용 Ruff 및 포맷 검사 통과. 실제 생성 모델 A/B는 임베딩 초기화 중 메모리 부족으로 생성 전에 중단됐으며 V5 성능 점수로 제시하지 않는다.
 
 CONSENT·MATCH_RULES·MEMO_SUMMARY·CONTEXT_SUMMARY에서 실제 생성 모델로 동적 예시 추가 효과를 비교하는 절차는 [고정·동적 프롬프트 A/B 평가](prompt-ab.md)에 정리한다. 기본 프롬프트의 고정 예시 수는 단계마다 다르므로, 모든 단계에 이미 고정 예시가 있다는 전제로 해석하지 않는다.
 

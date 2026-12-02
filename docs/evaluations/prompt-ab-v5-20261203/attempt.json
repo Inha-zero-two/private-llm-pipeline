@@ -1,0 +1,31 @@
+{
+  "reported_at": "2026-12-02T17:01:42.641123+00:00",
+  "status": "aborted_before_generation",
+  "stage": "embedding_warmup",
+  "cause": "DynamicPromptChooser.warmup reported out of memory; the evaluator aborted instead of using fallback examples.",
+  "git_commit": "e9d508049347ba80337d8c24bcf928f913ab3ca7",
+  "upstream_v5_commit": "d491fa9232be792038a9fcf37d3e94c7c856b9ff",
+  "base_version": "0.10",
+  "dynamic_version": "0.5",
+  "planned_trials": 128,
+  "completed_trials": 0,
+  "model": null,
+  "settings": {
+    "seeds": [
+      20261203,
+      20261204
+    ],
+    "top_n": 3,
+    "temperature": 0.2,
+    "max_tokens": 768,
+    "summary_target": 5000
+  },
+  "source_hashes": {
+    "server\\qa\\prompt_ab.py": "9d86b02d1edced993def19b5879d03cdeacda4edabc430cf0f973f4b4cf94454",
+    "server\\qa\\datasets\\prompt_ab_v5.jsonl": "3ab02680b932ec47fca4ca8160a79ad2749466d6c5ed28ae9285d6a0c7123a83",
+    "server\\app\\prompts\\prompts.json": "a01618e874f96c908bc54d324aec87f9c29be08f29ea72e2f4e62b610ac561ae",
+    "server\\app\\prompts\\dynamic_prompts.json": "a86a69c0fd0c56c93eba689ededa050c70a35ffd8d030edacb3e2988d6e61289"
+  },
+  "quality_scores": null,
+  "note": "No generation request was made, so this attempt supplies no V5 model quality or latency comparison. Earlier pre-V5 results are separate historical evidence."
+}

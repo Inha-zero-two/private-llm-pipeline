@@ -4,6 +4,8 @@
 
 공유 `dynamic_prompt_chooser`를 주입하면 NEEDS와 JUDGE 모두 [동적 프롬프트](dynamic-prompt-chooser.md)를 사용한다. `needs_top_n`, `judge_top_n`은 각 단계의 후보 개수이며, 서버에서는 같은 환경 설정을 적용한다. 판단의 검색 입력에는 현재 필요 정보·메모·개인정보를 포함한다.
 
+V5의 NEEDS 지시문은 질문을 2~4개 정보 주제로 분해한다. 이전 버전의 ‘외부 정보가 필요 없으면 빈 배열’ 예시는 사용하지 않는다. JUDGE 지시문은 실제 `[Answer 1]`이 없는 첫 라운드에 동의를 요청하거나 완료 판정을 내리지 않으며, 수집 후 미해결 주제가 보호 정보 때문에 막힐 때만 동의를 판단한다. 이는 모델 지시문 정책이며, 아래의 결과 보정 코드를 대체하는 별도 규칙 엔진은 아니다.
+
 ## 구현 내역
 
 - **`Plan` 모델 정의:** `enough`, `need_consent`(`needConsent`), `consent_items`(`consentItems`), `need` 필드 구성
@@ -17,7 +19,7 @@
 | `list_needs()` | 1 | 입력 `question`이 비어 있는지 확인 | 비어 있거나 문자열이 아니면 `ValueError` |
 | | 2 | 로컬 모델(`NEEDS`) 호출 결과 검증 후 문자열 목록(`list[str]`) 반환 | `ok=False`이거나 빈 항목이 섞여 있으면 `RuntimeError` |
 | `judge()` | 1 | `question`, `memo`, `pd_table` 자료형 확인 | `question`이 비었으면 `ValueError`, `memo`·`pd_table` 타입 불일치 시 `TypeError` |
-| | 2 | `pd_table`에서 미허용·미거부 ID만 동의 후보로 추리고 `[질문]` · `[필요 정보]`(needs에 0부터 번호) · `[메모]` · `[개인정보]` 입력 문자열 생성 | `pd_table` 항목에 필수 필드가 없으면 `RuntimeError` |
+| | 2 | `pd_table`에서 미허용·미거부 ID만 동의 후보로 추리고 `[Question]` · `[Required Info]`(needs에 0부터 번호) · `[Memo]` · `[Personal Data]` 입력 문자열 생성 | `pd_table` 항목에 필수 필드가 없으면 `RuntimeError` |
 | | 3 | 로컬 모델(`JUDGE`) 호출 결과의 `JudgeResult` 스키마 검증 (`app/models/llm_results.py`) | `ok=False`이거나 스키마와 맞지 않으면 `RuntimeError` |
 | | 3-1 | `needIdx` 번호를 `needs` 문자열로 변환 (번호 순서 유지, 중복 제거). `enough=true`면 번호를 쓰지 않음 | 목록 범위 밖 번호는 형식 오류로 보고 최대 `NEED_RETRIES`(2)번 다시 요청, 그래도 범위 밖이면 `RuntimeError`. `raw_plan`으로 직접 받은 결과는 다시 요청하지 않음 |
 | | 4 | 보정 후 최종 `Plan` 반환 | ① `need`가 비면 `enough=True` 보정<br>② `enough=True`면 `need_consent=False`, `consent_items=[]`, `need=[]` 고정<br>③ 이미 허용·거부된 ID는 `consent_items`에서 제외<br>④ 남은 `consent_items`가 없으면 `need_consent=False` 보정 |
