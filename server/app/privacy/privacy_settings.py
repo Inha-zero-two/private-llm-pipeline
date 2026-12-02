@@ -6,6 +6,7 @@ import json
 from threading import Lock
 from typing import TYPE_CHECKING, Protocol
 
+from app.config import DEFAULT_DYNAMIC_TOP_N
 from app.models.enums import PromptIdx
 from app.models.errors import (
     ErrorCode,
@@ -20,6 +21,7 @@ from app.models.privacy_results import SaveResult
 from app.privacy.pd_detector import PDTable
 
 if TYPE_CHECKING:
+    from app.data.dynamic_prompt_chooser import DynamicPromptChooser
     from app.models.schemas import PrivacySetting
     from app.runtime.local_llm_runner import LocalLLMRunner
 
@@ -56,10 +58,17 @@ class PrivacySettings:
     """모델이 의미와 우선순위를 판단하고 서버는 결과 구조를 검증한다."""
 
     def __init__(
-        self, chat_manager: _SettingsStore, local_llm_runner: LocalLLMRunner
+        self,
+        chat_manager: _SettingsStore,
+        local_llm_runner: LocalLLMRunner,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        *,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
     ) -> None:
         self._chat_manager = chat_manager
         self._runner = local_llm_runner
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
         self._setting: PrivacySetting | None = None
         self._lock = Lock()
         self._write_lock = Lock()
@@ -91,12 +100,21 @@ class PrivacySettings:
             raise TypeError("text는 문자열이어야 합니다")
         if not text.strip():
             return []
+        parse_input = json.dumps({"text": text}, ensure_ascii=False)
+        options: dict[str, str] = {}
+        if self._chooser is not None:
+            options["system_prompt"], options["prompt_version"] = (
+                self._chooser.build_prompt(
+                    PromptIdx.PARSE_RULES, parse_input, self._dynamic_top_n
+                )
+            )
         result, ok, *_, reason = self._runner.request(
             None,
-            json.dumps({"text": text}, ensure_ascii=False),
+            parse_input,
             PromptIdx.PARSE_RULES,
             None,
             use_context=False,
+            **options,
         )
         if reason == "unavailable":
             raise ServiceError(
@@ -187,12 +205,23 @@ class PrivacySettings:
                 ensure_ascii=False,
             )
             try:
+                options: dict[str, str] = {}
+                if self._chooser is not None:
+                    options["system_prompt"], options["prompt_version"] = (
+                        self._chooser.build_prompt(
+                            PromptIdx.MATCH_RULES,
+                            match_input,
+                            self._dynamic_top_n,
+                            run_id=run_id,
+                        )
+                    )
                 result, ok, *_, reason = self._runner.request(
                     run_id,
                     match_input,
                     PromptIdx.MATCH_RULES,
                     chat_id,
                     use_context=False,
+                    **options,
                 )
                 if not ok and reason != "stopped":
                     log_diagnostic(
