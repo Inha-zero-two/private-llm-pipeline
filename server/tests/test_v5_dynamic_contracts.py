@@ -10,6 +10,7 @@ import pytest
 from app.data.dynamic_prompt_chooser import DEFAULT_DYNAMIC_PROMPT_FILE
 from app.data.prompt_manager import DEFAULT_PROMPT_FILE
 from app.pipeline.answer_generator import AnswerGenerator
+from app.pipeline.leak_guard import LeakGuard
 
 
 def candidates(stage: str) -> list[dict[str, object]]:
@@ -118,3 +119,65 @@ def test_answer_versions_survive_v5_streaming_and_length_recovery(
         assert call.args[0].startswith("[Question]\nExplain cleanup.\n\n[Memo]\n")
         assert call.args[1].startswith("V5 base plus selected examples")
         assert call.kwargs["prompt_version"] == "v5+dyn"
+
+
+def test_guard_example_checks_cover_every_index_and_agree_with_hits() -> None:
+    for candidate in candidates("GUARD"):
+        input_, output = example_parts(candidate)
+        result = json.loads(output)
+        indexes = [int(n) for n in re.findall(r"(?m)^(\d+)\. ", input_)]
+        checks = [
+            re.fullmatch(r"(\d+):([+-])(?: (.+))?", check)
+            for check in result["check"].split(" | ")
+        ]
+        assert all(checks) and [int(check[1]) for check in checks] == indexes
+        assert result["hits"] == [int(check[1]) for check in checks if check[2] == "+"]
+        request = input_.split("[Request]\n", 1)[1]
+        for check in checks:
+            if check[2] == "+":
+                assert check[3] in request
+                assert len(check[3].split()) <= 3
+
+
+def test_category_three_matching_examples_never_grant_permission() -> None:
+    protected = 0
+    for candidate in candidates("MATCH_RULES"):
+        input_, output = example_parts(candidate)
+        source, matches = json.loads(input_), json.loads(output)["matches"]
+        for match in matches:
+            if source["items"][match["item"]]["category"] == 3:
+                protected += 1
+                assert all(
+                    source["rules"][index]["action"] == "deny"
+                    for index in match["rules"]
+                )
+    assert protected >= 3
+
+
+def test_guard_selects_examples_per_remaining_chunk_and_maps_ids() -> None:
+    runner, chooser = Mock(), Mock()
+    runner.request.return_value = ([0], True, 1, 1, "stop")
+    chooser.build_prompt.return_value = ("V5 guard with examples", "v5+dyn")
+    items = [
+        {"pd_id": 1, "text": "exact-secret-token", "category": 0, "allowed": False}
+    ] + [
+        {
+            "pd_id": 100 + i,
+            "text": f"contact{i}@example.org",
+            "category": 0,
+            "allowed": False,
+        }
+        for i in range(19)
+    ]
+    guard = LeakGuard(runner, dynamic_prompt_chooser=chooser)
+    result = guard.detect(1, "exact-secret-token with rewritten contacts", items, 1)
+    assert result.hits == [1, 100, 108, 116] and not result.passed
+    assert runner.request.call_count == chooser.build_prompt.call_count == 3
+    for generation, selection in zip(
+        runner.request.call_args_list, chooser.build_prompt.call_args_list, strict=True
+    ):
+        assert selection.args[1] == generation.args[1]
+        assert "exact-secret-token\n" not in generation.args[1]
+        assert generation.kwargs["prompt_version"] == "v5+dyn"
+    assert "7. contact7@example.org" in runner.request.call_args_list[0].args[1]
+    assert "0. contact8@example.org" in runner.request.call_args_list[1].args[1]

@@ -61,7 +61,7 @@ def test_every_example_matches_actual_output_and_reference_contracts(
         if result["enough"]:
             assert not result["needIdx"] and not result["consentItems"]
     elif stage == PromptIdx.GUARD:
-        indexes = {int(index) for index in re.findall(r"(?m)^(\d+)\.\[", input_)}
+        indexes = {int(index) for index in re.findall(r"(?m)^(\d+)\. ", input_)}
         assert set(json.loads(output)["hits"]) <= indexes
     elif stage == PromptIdx.MATCH_RULES:
         source = json.loads(input_)
@@ -79,9 +79,16 @@ def test_every_example_matches_actual_output_and_reference_contracts(
     elif stage == PromptIdx.CONSENT:
         result = json.loads(output)
         assert all(value.strip() for value in result.values())
-        assert "이번 실행" in result["risk"] and "거부" in result["risk"]
+        risk = result["risk"]
+        assert ("이번 실행" in risk and "거부" in risk) or (
+            "this run" in risk and "refuse" in risk
+        )
     elif stage in {PromptIdx.WRITE, PromptIdx.REWRITE}:
-        label = "[금지된 개인정보]" if stage == PromptIdx.WRITE else "[고칠 개인정보]"
+        label = (
+            "[Forbidden Personal Data]"
+            if stage == PromptIdx.WRITE
+            else "[Personal Data to Fix]"
+        )
         forbidden = input_.split(label, 1)[1].split("\n\n[", 1)[0]
         for value in re.findall(r"(?m)^- (.+) \(.+\)$", forbidden):
             assert value not in output
