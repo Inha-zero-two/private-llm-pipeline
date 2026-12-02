@@ -309,6 +309,7 @@ class LocalLLMRunner:
         on_token: Callable[[str], None] | None = None,
         interruptible: bool = True,
         stage: ErrorStage = ErrorStage.PIPELINE,
+        prompt_version: str | None = None,
     ) -> RequestResult:
         """직접 지정한 입력과 시스템 프롬프트로 응답 요청 후 답변 반환.
 
@@ -316,6 +317,7 @@ class LocalLLMRunner:
         사용량을 받지 못한 경우 토큰 수는 None. 이전 대화 추가와 결과 파싱은 생략.
         run_id: 실행 ID. stop(run_id)로 중지할 요청은 같은 ID 전달 필요.
         log_call: 일반 요청 로그 함수 호출 여부. interruptible: stop으로 중지 가능 여부.
+        prompt_version: 직접 조립한 시스템 프롬프트의 버전. 호출 로그에 그대로 기록.
         대화 압축 시 두 설정 모두 False로 지정해 일반 로그를 생략하고 압축 완료까지 수신.
         출력 상한(length)으로 끝나면 같은 입력으로 최대 3회 요청 후 length_failed 반환.
         """
@@ -379,7 +381,7 @@ class LocalLLMRunner:
                             input_,
                             "".join(output),
                             prompt_idx=None,
-                            prompt_version=None,
+                            prompt_version=prompt_version,
                             elapsed_ms=(monotonic() - started) * 1000,
                             format_valid=None,
                             failure_reason=attempt_failure,
