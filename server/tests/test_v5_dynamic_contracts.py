@@ -8,9 +8,12 @@ from unittest.mock import Mock
 import pytest
 
 from app.data.dynamic_prompt_chooser import DEFAULT_DYNAMIC_PROMPT_FILE
-from app.data.prompt_manager import DEFAULT_PROMPT_FILE
+from app.data.memo_manager import MemoManager
+from app.data.prompt_manager import DEFAULT_PROMPT_FILE, PromptManager
+from app.models.enums import PromptIdx
 from app.pipeline.answer_generator import AnswerGenerator
 from app.pipeline.leak_guard import LeakGuard
+from app.runtime.context_manager import ContextManager
 
 
 def candidates(stage: str) -> list[dict[str, object]]:
@@ -181,3 +184,22 @@ def test_guard_selects_examples_per_remaining_chunk_and_maps_ids() -> None:
         assert generation.kwargs["prompt_version"] == "v5+dyn"
     assert "7. contact7@example.org" in runner.request.call_args_list[0].args[1]
     assert "0. contact8@example.org" in runner.request.call_args_list[1].args[1]
+
+
+def test_summary_examples_match_the_actual_v5_memo_format() -> None:
+    for candidate in candidates("MEMO_SUMMARY"):
+        input_, _ = example_parts(candidate)
+        need, content = input_.removeprefix("Need:\n").split("\nContent:\n", 1)
+        answers = re.split(r"\[Answer \d+\]\n", content)[1:]
+        assert answers
+        assert input_ == MemoManager._format_need(
+            need, [answer.rstrip("\n") for answer in answers]
+        )
+
+
+def test_context_summary_base_is_identical_with_or_without_dynamic_examples() -> None:
+    runner = Mock()
+    runner.get_input_limit.return_value = 20_000
+    context = ContextManager(runner, 1, compaction_target=111)
+    base = PromptManager().get_prompt(PromptIdx.CONTEXT_SUMMARY)
+    assert context._system_prompt == base.replace("{target_tokens}", "111")

@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from app.data.chat_manager import ChatManager
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
-DEFAULT_DATASET = SERVER_DIR / "qa/datasets/prompt_ab_v1.jsonl"
+DEFAULT_DATASET = SERVER_DIR / "qa/datasets/prompt_ab_v5.jsonl"
 STAGES = {
     PromptIdx.CONSENT,
     PromptIdx.MATCH_RULES,
