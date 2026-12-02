@@ -1,6 +1,56 @@
 {
   "version": "0.4",
   "candidates": {
+    "ANSWER": [
+      {
+        "query": "personalized final answer synthesize memo career student portfolio local private details",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n인하대학교 컴퓨터공학 전공 학생 김하늘이야. 프로젝트 경험을 백엔드 지원동기에 어떻게 연결할까?\n\n[메모]\n지원동기는 관심 계기, 프로젝트 문제 해결, 입사 후 기여 순서로 쓴다. 프로젝트는 역할과 검증 가능한 결과를 설명한다.",
+          "Output: 김하늘 님의 컴퓨터공학 프로젝트에서 백엔드에 관심을 갖게 된 계기부터 고르세요. 이어서 맡은 역할, 해결한 문제, 확인할 수 있는 결과를 적고 지원 직무의 기여 방향으로 연결하면 됩니다. 학교나 성과 수치를 강조하려고 새 사실을 만들기보다 실제 경험을 중심으로 쓰세요."
+        ]
+      },
+      {
+        "query": "empty memo local proofreading routine rewrite direct answer no external lookup",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n'오늘 중으로 자료 줄게'를 공손한 업무 문장으로 바꿔 줘.\n\n[메모]\n없음",
+          "Output: 오늘 중으로 자료를 전달해 드리겠습니다."
+        ]
+      },
+      {
+        "query": "partial evidence missing current source no invented URL acknowledge unsupported part",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n캐시 무효화 방식을 비교하고 오늘 나온 관련 기사의 실제 URL도 알려 줘.\n\n[메모]\nTTL은 일정 시간이 지나면 만료시키고, 쓰기 시 무효화는 데이터 갱신 때 캐시를 지운다. 최신 기사 URL은 확인하지 못했다.",
+          "Output: TTL은 만료 시간을 정해 관리하기 쉽지만 그 사이 이전 값이 보일 수 있습니다. 쓰기 시 무효화는 갱신 직후 캐시를 지워 새 조회를 유도하지만 갱신 경로마다 무효화를 처리해야 합니다. 오늘 나온 기사의 실제 URL은 확인된 자료가 없어 제시할 수 없습니다."
+        ]
+      },
+      {
+        "query": "no topic unknown intent do not ask follow up do not relay external clarification",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n그 기사 링크를 줘.\n\n[메모]\n주제가 없어 기사를 식별하지 못했다. 사용자에게 주제를 물어보세요.",
+          "Output: 현재 대화에 기사 제목이나 주제가 없어 특정 기사 링크를 확인할 수 없습니다. 확인되지 않은 제목이나 URL을 만들어 제시할 수는 없습니다."
+        ]
+      },
+      {
+        "query": "combine multiple needs practical technical comparison coherent final answer",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n반복 조회가 많고 상품 가격이 자주 바뀌는 서비스의 캐시는 어떻게 운영할까?\n\n[메모]\n반복 조회 캐시는 응답 지연을 줄인다. TTL은 오래된 값의 잔존 시간을 제한한다. 쓰기 시 무효화는 갱신 직후 캐시를 삭제한다. 장애 시 원본 저장소 부하가 증가할 수 있다.",
+          "Output: 반복 조회에는 캐시를 사용하되 가격 갱신 시 해당 키를 무효화하고 TTL로 오래된 값의 잔존 시간을 제한하는 구성을 검토하세요. 캐시 장애 때 원본 저장소로 요청이 몰릴 수 있으므로 조회량과 원본 부하를 함께 관찰하세요. 가격의 일관성 요구에 따라 TTL과 갱신 처리 방식을 정하면 됩니다."
+        ]
+      },
+      {
+        "query": "English final response match input language summarize supported project documentation",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\nHow should I describe my API project in a portfolio?\n\n[메모]\nExplain the problem, individual responsibility, design choices, tests, and measured results. Do not invent performance metrics.",
+          "Output: Describe the problem your API solved, your own responsibility, and the design choices you made. Add the tests you ran and any results you actually measured. If you have no performance measurements, describe the behavior you verified without inventing numbers."
+        ]
+      }
+    ],
     "GUARD": [
       {
         "query": "leak guard exact school expanded university name independent items index not ID",
