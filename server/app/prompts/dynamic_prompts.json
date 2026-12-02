@@ -1,6 +1,56 @@
 {
   "version": "0.4",
   "candidates": {
+    "JUDGE": [
+      {
+        "query": "unresolved information empty answers generic guidance no consent needed",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n김하늘의 백엔드 면접 준비법을 알려 줘.\n\n[필요 정보]\n0. 면접 학습 순서\n1. 프로젝트 설명 방법\n\n[메모]\nQuestion: 김하늘의 백엔드 면접 준비법을 알려 줘.\nNeeds:\n- 면접 학습 순서\n- 프로젝트 설명 방법\nAnswers:\n\n[개인정보]\n- id=41, category=0, text=김하늘, allowed=False",
+          "Output: {\"enough\":false,\"needConsent\":false,\"consentItems\":[],\"needIdx\":[0,1]}"
+        ]
+      },
+      {
+        "query": "sufficient collected answers all topics resolved stop asking external model",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n트랜잭션의 개념과 실패 시 처리 순서를 설명해 줘.\n\n[필요 정보]\n0. 트랜잭션 개념\n1. 실패 처리 순서\n\n[메모]\nAnswers:\n트랜잭션은 함께 성공하거나 취소되는 작업 단위다. 오류를 감지하면 롤백하고 원인을 기록한 뒤 재시도 가능 여부를 판단한다.\n\n[개인정보]\n없음",
+          "Output: {\"enough\":true,\"needConsent\":false,\"consentItems\":[],\"needIdx\":[]}"
+        ]
+      },
+      {
+        "query": "partially answered memo only unresolved need indexes subset follow up",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n캐시의 장점과 무효화 전략을 비교해 줘.\n\n[필요 정보]\n0. 캐시의 장점\n1. 무효화 전략 비교\n\n[메모]\nAnswers:\n캐시는 반복 조회의 지연과 원본 저장소 부하를 줄인다. 무효화 전략은 아직 조사하지 않았다.\n\n[개인정보]\n없음",
+          "Output: {\"enough\":false,\"needConsent\":false,\"consentItems\":[],\"needIdx\":[1]}"
+        ]
+      },
+      {
+        "query": "named employer specific organization research strictly necessary disclosure consent real pdId",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n가온전자의 공개 채용 공고에 나온 요구 역량을 확인해 줘.\n\n[필요 정보]\n0. 해당 기업 공개 채용 공고의 요구 역량\n\n[메모]\nAnswers:\n\n[개인정보]\n- id=73, category=0, text=김하늘, allowed=False\n- id=108, category=2, text=가온전자, allowed=False",
+          "Output: {\"enough\":false,\"needConsent\":true,\"consentItems\":[108],\"needIdx\":[0]}"
+        ]
+      },
+      {
+        "query": "allowed organization already permitted do not request redundant consent",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n가온전자의 공개 채용 공고를 요약해 줘.\n\n[필요 정보]\n0. 공개 채용 공고 내용\n\n[메모]\nAnswers:\n\n[개인정보]\n- id=108, category=2, text=가온전자, allowed=True",
+          "Output: {\"enough\":false,\"needConsent\":false,\"consentItems\":[],\"needIdx\":[0]}"
+        ]
+      },
+      {
+        "query": "local direct answer no needs supplied user provided text rewrite empty topic list",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n'오늘 자료 보낼게'를 공손하게 바꿔 줘.\n\n[필요 정보]\n없음\n\n[메모]\nAnswers:\n\n[개인정보]\n없음",
+          "Output: {\"enough\":true,\"needConsent\":false,\"consentItems\":[],\"needIdx\":[]}"
+        ]
+      }
+    ],
     "DETECT": [
       {
         "query": "resume student university employer person name contact email employment application",
