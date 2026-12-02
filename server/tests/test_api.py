@@ -460,9 +460,7 @@ def test_dynamic_setting_applies_to_whole_pipeline(
     assert gateway.requests == [REQUEST]
     # manual_request로 생성한 답변에도 동적 버전이 보존된다.
     answer_log = next(
-        event.payload
-        for event in reversed(stored)
-        if event.type == "llm_call"
+        event.payload for event in reversed(stored) if event.type == "llm_call"
     )
     assert answer_log["output"] == ANSWER
     assert ("+dyn:" in (answer_log["prompt_version"] or "")) is dynamic
