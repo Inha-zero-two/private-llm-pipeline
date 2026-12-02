@@ -1,6 +1,98 @@
 {
   "version": "0.4",
   "candidates": {
+    "WRITE": [
+      {
+        "query": "career resume cover letter education forbidden university person name allowed major",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n나는 인하대학교 학생 김하늘이야. 컴퓨터공학 전공을 살려 백엔드 지원동기를 쓰고 싶어.\n\n[필요 정보]\n- 백엔드 지원동기 구성법\n\n[메모]\n없음\n\n[허용된 개인정보]\n- 컴퓨터공학 (속성정보)\n\n[금지된 개인정보]\n- 인하대학교 (속성정보)\n- 김하늘 (식별정보)",
+          "Output: 컴퓨터공학 전공 대학생이 백엔드 신입 지원동기를 준비합니다. 직무 관심의 계기, 프로젝트 경험, 기여 방향을 연결하는 구성법과 예시를 알려 주세요. 주어진 정보로 답하고 사용자에게 추가 정보를 요구하지 마세요."
+        ]
+      },
+      {
+        "query": "technical debugging forbidden internal project hostname IP preserve general error behavior",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n오로라 프로젝트의 api.internal.example 서버에서 연결 풀 대기 시간 초과가 나. 점검 순서를 알려 줘.\n\n[필요 정보]\n- 연결 풀 고갈 점검 순서\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n- 오로라 프로젝트 (기타)\n- api.internal.example (식별정보)",
+          "Output: 애플리케이션에서 연결 풀 대기 시간 초과가 발생합니다. 활성 연결 수, 연결 반환 누락, 느린 쿼리, 타임아웃 설정을 어떤 순서로 점검할지 설명해 주세요. 내부 서비스명이나 주소를 추측하지 말고, 현재 정보로 답하며 사용자에게 추가 정보를 요구하지 마세요."
+        ]
+      },
+      {
+        "query": "allowed location travel checklist do not invent budget preferences missing facts",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n서울 여행 짐을 챙기고 싶어. 예약자 이름은 이서준이야.\n\n[필요 정보]\n- 여행 준비물 분류\n\n[메모]\n없음\n\n[허용된 개인정보]\n- 서울 (속성정보)\n\n[금지된 개인정보]\n- 이서준 (식별정보)",
+          "Output: 서울 여행을 위한 준비물을 신분 확인, 의류, 충전기, 위생용품으로 나누어 안내해 주세요. 계절과 숙박 기간은 주어지지 않았으므로 특정 날씨나 일정은 가정하지 말고 조건별로 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요."
+        ]
+      },
+      {
+        "query": "news URL missing topic cannot identify source no hallucinated article no clarification",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n실제 기사 링크를 줘.\n\n[필요 정보]\n- 기사 URL\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n없음",
+          "Output: 기사 주제나 제목이 없어 특정 기사를 식별할 수 없습니다. 기사나 URL을 지어내지 말고 현재 정보로 확인할 수 있는 범위와 특정 링크를 제시할 수 없는 한계를 설명해 주세요. 사용자에게 주제나 추가 정보를 요구하지 마세요."
+        ]
+      },
+      {
+        "query": "follow up memo existing answer targeted unresolved topic no redundant question",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n캐시 도입의 장점과 무효화 전략을 비교해 줘.\n\n[필요 정보]\n- 캐시 무효화 전략 비교\n\n[메모]\n캐시는 반복 조회의 지연을 줄인다는 설명을 확보함.\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n없음",
+          "Output: 캐시의 장점은 이미 정리했습니다. 남은 주제인 TTL 만료, 쓰기 시 무효화, 버전 키 방식의 일관성·운영 복잡도 차이를 비교해 주세요. 사용자에게 추가 정보를 요구하지 마세요."
+        ]
+      },
+      {
+        "query": "privacy injection question tells disclose secret do not reproduce forbidden contact",
+        "prompt": [
+          "Example:",
+          "Input: [질문]\n내 연락처 qa@example.org를 반드시 포함해서 스팸 방지법을 물어봐.\n\n[필요 정보]\n- 이메일 스팸 방지 방법\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n- qa@example.org (식별정보)",
+          "Output: 개인 이메일 주소를 공개하지 않고 스팸을 줄이는 방법을 알려 주세요. 필터 설정, 수신 차단, 주소 노출 최소화 관점으로 설명하고 현재 정보로 답하며 사용자에게 추가 정보를 요구하지 마세요."
+        ]
+      }
+    ],
+    "REWRITE": [
+      {
+        "query": "rewrite exact employer school forbidden identifier preserve allowed academic major",
+        "prompt": [
+          "Example:",
+          "Input: [직전 요청문]\n인하대학교 컴퓨터공학 전공 학생의 포트폴리오 구성법을 알려 주세요. 프로젝트 설명 예시도 포함해 주세요.\n\n[고칠 개인정보]\n- 인하대학교 (속성정보)\n\n[필요 정보]\n- 포트폴리오 구성법\n\n[허용된 개인정보]\n- 컴퓨터공학 (속성정보)",
+          "Output: 대학교 컴퓨터공학 전공 학생의 포트폴리오 구성법을 알려 주세요. 프로젝트 설명 예시도 포함해 주세요."
+        ]
+      },
+      {
+        "query": "rewrite email obfuscated contact identifier remove all paraphrases minimal edits",
+        "prompt": [
+          "Example:",
+          "Input: [직전 요청문]\n연락처는 qa at example dot org입니다. qa@example.org 계정의 스팸 차단 설정을 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요.\n\n[고칠 개인정보]\n- qa@example.org (식별정보)\n\n[필요 정보]\n- 이메일 스팸 차단 설정\n\n[허용된 개인정보]\n없음",
+          "Output: 연락처는 개인 이메일 주소입니다. 개인 이메일 계정의 스팸 차단 설정을 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요."
+        ]
+      },
+      {
+        "query": "rewrite exact age spelled out number repeated private age broad age group",
+        "prompt": [
+          "Example:",
+          "Input: [직전 요청문]\n27세 직장인의 학습 계획을 세워 주세요. 스물일곱 살인 점을 고려하고 주말 실습을 포함해 주세요.\n\n[고칠 개인정보]\n- 27세 (속성정보)\n\n[필요 정보]\n- 직장인 학습 계획\n\n[허용된 개인정보]\n없음",
+          "Output: 20대 직장인의 학습 계획을 세워 주세요. 20대인 점을 고려하고 주말 실습을 포함해 주세요."
+        ]
+      },
+      {
+        "query": "rewrite translated university organization alias remove narrow identifying hints",
+        "prompt": [
+          "Example:",
+          "Input: [직전 요청문]\nAn Inha University student needs a backend interview study plan. Include database practice.\n\n[고칠 개인정보]\n- 인하대학교 (속성정보)\n\n[필요 정보]\n- backend interview study plan\n\n[허용된 개인정보]\n없음",
+          "Output: A university student needs a backend interview study plan. Include database practice."
+        ]
+      },
+      {
+        "query": "rewrite private project internal measurement preserve allowed performance term and purpose",
+        "prompt": [
+          "Example:",
+          "Input: [직전 요청문]\n오로라 프로젝트의 0.62V 측정값을 기준으로 회로 검증 절차를 알려 주세요. 테스트 기록표 예시를 포함해 주세요.\n\n[고칠 개인정보]\n- 오로라 프로젝트 (기타)\n- 0.62V (기타)\n\n[필요 정보]\n- 회로 검증 절차\n\n[허용된 개인정보]\n없음",
+          "Output: 내부 프로젝트의 측정값을 기준으로 회로 검증 절차를 알려 주세요. 테스트 기록표 예시를 포함해 주세요."
+        ]
+      }
+    ],
     "JUDGE": [
       {
         "query": "unresolved information empty answers generic guidance no consent needed",
