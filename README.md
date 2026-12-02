@@ -4,6 +4,7 @@
 
 - [로컬·원격 Llama 어댑터](src/localLLM_API_proxy/README.md)
 - [LocalLLMRunner](docs/local-llm-runner.md) · [결과 파서](docs/local-res-parser.md) · [ContextManager](docs/context-manager.md)
+- [동적 프롬프트 적용 단계와 확장 가이드](docs/dynamic-prompt-chooser.md)
 - [화면과 앱 서버 API 명세서](docs/screen-api-spec.md)
 - [ChatManager 저장 계층](docs/chat-manager.md) · [DB 스키마](docs/db-schema.md)
 - [실행 중 개인정보 공개 동의](docs/consent-manager.md)

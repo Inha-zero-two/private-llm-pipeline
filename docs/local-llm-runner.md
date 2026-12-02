@@ -4,6 +4,8 @@
 
 **객체 수:** 프로그램당 LocalLLMRunner 1개를 생성해 공유. `run_id`는 작업 실행 ID로 요청마다 전달. 사용자 대화는 [채팅별 ContextManager](context-manager.md)에서 DB 복원하고 내부 작업용 호출 이력은 실행별 임시 공간에서 관리. 생성자에서 짧은 응답으로 연결 확인 후 사용하고, 프로그램 종료 시 `close()` 호출.
 
+선택 인자 `dynamic_prompt_chooser`, `dynamic_top_n`은 생성하는 ContextManager의 대화 압축에 전달한다. 각 업무 단계의 예시 선택은 해당 모듈이 수행하며, Runner는 전달받은 시스템 프롬프트를 사용한다. 직접 조립한 수동 요청도 `manual_request(prompt_version=...)`로 버전을 기록할 수 있다. [동적 프롬프트 가이드](dynamic-prompt-chooser.md)에 전체 연결을 정리했다.
+
 | 토큰 길이 한도 | 값 |
 | --- | --- |
 | 전체 컨텍스트(입력 + 출력) | 32,768토큰 |

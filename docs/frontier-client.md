@@ -6,6 +6,8 @@
 
 **호출 대상:** OpenAI의 `POST /v1/responses`. 기존 `httpx`와 `FrontierClient.send()`·`FrontierReply` 호출 규격을 유지하므로 새 패키지나 DB·화면 변경은 없음.
 
+선택 인자 `dynamic_prompt_chooser`, `dynamic_top_n`을 받으면 검사된 요청문만으로 FRONTIER 예시를 골라 `instructions`에 붙인다. 원문 질문과 개인정보 테이블은 검색·전송 프롬프트에 추가하지 않는다. 기존 need 비교에 따른 keep/reset 판단은 그대로다. [동적 프롬프트 가이드](dynamic-prompt-chooser.md)에 후보와 설정을 정리했다.
+
 ## 설정 (환경변수)
 
 [server/.env.example](../server/.env.example)을 `server/.env`로 복사해 값을 채움. `.env`는 git에 올라가지 않음. 환경변수 → `server/.env` → 기본값 순서로 읽고, `.env` 안의 키는 대소문자를 구분하지 않음.

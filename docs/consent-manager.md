@@ -4,6 +4,8 @@
 
 ## 생성과 연결
 
+`dynamic_prompt_chooser`, `dynamic_top_n`을 선택 인자로 주입하면 CONSENT와 INTERPRET_CONSENT가 각각 현재 입력 JSON으로 예시를 선택한다. 비동기 응답 해석은 선택·추론을 작업 스레드에서 처리하며 빠른 전체 허용·거절은 그대로 모델 없이 처리한다. [동적 프롬프트 가이드](dynamic-prompt-chooser.md)에 데이터와 설정을 정리했다.
+
 ```python
 from app.privacy.consent_manager import ConsentManager
 

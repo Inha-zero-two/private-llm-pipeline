@@ -2,6 +2,8 @@
 
 **파일:** [planner.py](../server/app/pipeline/planner.py)
 
+공유 `dynamic_prompt_chooser`를 주입하면 NEEDS와 JUDGE 모두 [동적 프롬프트](dynamic-prompt-chooser.md)를 사용한다. `needs_top_n`, `judge_top_n`은 각 단계의 후보 개수이며, 서버에서는 같은 환경 설정을 적용한다. 판단의 검색 입력에는 현재 필요 정보·메모·개인정보를 포함한다.
+
 ## 구현 내역
 
 - **`Plan` 모델 정의:** `enough`, `need_consent`(`needConsent`), `consent_items`(`consentItems`), `need` 필드 구성

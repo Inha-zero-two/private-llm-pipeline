@@ -4,6 +4,8 @@
 
 **객체 수:** 프로그램당 PromptManager 1개를 생성해 공유. 생성자에서 기본 JSON 파일을 최초 1회 읽어 메모리에 보관하며, 한 번 로드된 뒤에는 `load_prompts()`를 다시 호출해도 파일 재읽기 없이 즉시 `True`를 반환.
 
+버전 `0.9`는 `MEMO_SUMMARY`의 기본 요약 지시문을 채우고 대화 압축용 `CONTEXT_SUMMARY`를 `idx=14`로 추가한다. 기존 필수 키 0~13은 유지한다. 동적 예시의 선택·결합은 별도 [DynamicPromptChooser](dynamic-prompt-chooser.md)가 담당하며 기본 조회 API는 그대로다.
+
 ## 파일 형식 (`server/app/prompts/prompts.json`)
 
 - 데이터베이스 테이블 대신 `app/prompts/prompts.json` 파일에서 시스템 프롬프트를 관리

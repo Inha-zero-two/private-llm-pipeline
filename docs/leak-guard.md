@@ -4,6 +4,8 @@
 
 **객체 수:** 프로그램당 1개. 생성자에 공유 `LocalLLMRunner`를 넘김. 상태를 저장하지 않음.
 
+선택 인자 `dynamic_prompt_chooser`, `dynamic_top_n`을 받으면 금지 목록과 검사할 요청문을 함께 사용해 GUARD 예시를 선택한다. 검사 대상이 없으면 기존처럼 모델과 선택기를 호출하지 않는다. [동적 프롬프트 가이드](dynamic-prompt-chooser.md)에 후보와 설정을 정리했다.
+
 **역할:** RequestWriter가 쓴 요청문에 허용되지 않은 개인정보가 드러났는지 로컬 모델이 판단. `passed=True`인 요청문만 Main이 FrontierClient로 보냄.
 
 ## 함수
