@@ -284,7 +284,7 @@ def test_planner_list_needs_with_and_without_chooser(tmp_path: Path) -> None:
 
 def test_real_prompt_files_schema_and_needs_split() -> None:
     prompts = PromptManager()
-    assert prompts.get_version() == "0.8"
+    assert prompts.get_version() == "0.9"
     needs_prompt = prompts.get_prompt(PromptIdx.NEEDS)
     assert "Example 1:" in needs_prompt
     assert "Example 2:" in needs_prompt
