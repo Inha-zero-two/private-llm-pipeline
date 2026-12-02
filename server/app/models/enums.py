@@ -18,6 +18,7 @@ class PromptIdx(StrEnum):
     DECIDE_CONTEXT = "DECIDE_CONTEXT"
     FRONTIER = "FRONTIER"
     MEMO_SUMMARY = "MEMO_SUMMARY"
+    CONTEXT_SUMMARY = "CONTEXT_SUMMARY"
 
 
 # 실행(run)이 끝난 이유. 설계서 2.4

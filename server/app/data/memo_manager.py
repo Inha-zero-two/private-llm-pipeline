@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from ..config import DEFAULT_DYNAMIC_TOP_N
+from ..models.enums import PromptIdx
 from ..models.errors import (
     ErrorCode,
     ErrorStage,
@@ -16,6 +18,7 @@ from ..models.errors import (
 
 if TYPE_CHECKING:
     from ..runtime.local_llm_runner import LocalLLMRunner
+    from .dynamic_prompt_chooser import DynamicPromptChooser
     from .prompt_manager import PromptManager
 
 COMPACTION_REMAINING_TOKENS = 5_000  # 남은 입력 공간이 이 값 이하이면 미리 압축한다.
@@ -64,6 +67,9 @@ class MemoManager:
         runner: LocalLLMRunner,
         prompt_manager: PromptManager,
         max_tokens: int | None = None,
+        *,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
     ) -> None:
         """공유 Runner와 PromptManager를 받아 등록된 요약 프롬프트로 메모 한도를 정한다.
 
@@ -72,6 +78,8 @@ class MemoManager:
         """
         self._runner = runner
         self._prompt_manager = prompt_manager
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
         self._memo: Memo | None = None
         self._run_id: int | None = None
         # 현재 호출부의 (전체 입력 한도, 메모 앞 문자열, 메모 뒤 문자열).
@@ -360,14 +368,31 @@ class MemoManager:
     def _summarize(self, need: str, answers: list[str]) -> tuple[str | None, str]:
         """need와 누적 답변만 전달하며 이전 대화를 조회하거나 저장하지 않는다."""
         memo_text = self._format_need(need, answers)
+        if self._chooser is not None:
+            system_prompt, prompt_version = self._chooser.build_prompt(
+                PromptIdx.MEMO_SUMMARY,
+                memo_text,
+                self._dynamic_top_n,
+                run_id=self._run_id,
+            )
+        else:
+            system_prompt = self._prompt_manager.get_prompt("MEMO_SUMMARY")
+            prompt_version = self._prompt_manager.get_version()
+        if self._chooser is not None:
+            # 예시가 차지하는 공간까지 반영하며 요약할 원문을 임의로 잘라내지 않는다.
+            input_limit = self._runner.get_input_limit(
+                system_prompt, max_tokens=SUMMARY_MAX_TOKENS
+            )
+            if self._count_tokens(memo_text) > input_limit:
+                return None, "context_full"
         summary, success, _, _, reason = self._runner.request(
             self._run_id,
             memo_text,
             "MEMO_SUMMARY",
             None,
             use_context=False,
-            system_prompt=self._prompt_manager.get_prompt("MEMO_SUMMARY"),
-            prompt_version=self._prompt_manager.get_version(),
+            system_prompt=system_prompt,
+            prompt_version=prompt_version,
             max_tokens=SUMMARY_MAX_TOKENS,
         )
         return (summary if success and isinstance(summary, str) else None), reason

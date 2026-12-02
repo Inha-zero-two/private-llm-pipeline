@@ -8,10 +8,12 @@ from queue import Queue
 from threading import Thread
 from typing import TYPE_CHECKING
 
+from app.config import DEFAULT_DYNAMIC_TOP_N
 from app.models.enums import EndReason, PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
 
 if TYPE_CHECKING:
+    from app.data.dynamic_prompt_chooser import DynamicPromptChooser
     from app.data.prompt_manager import PromptManager
     from app.runtime.local_llm_runner import LocalLLMRunner
 
@@ -466,6 +468,9 @@ class AnswerGenerator:
         self,
         local_llm_runner: LocalLLMRunner | None = None,
         prompt_manager: PromptManager | None = None,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        *,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
     ) -> None:
         """로컬 모델 실행기와 프롬프트 관리자 저장.
 
@@ -473,6 +478,8 @@ class AnswerGenerator:
         """
         self._runner = local_llm_runner
         self._prompts = prompt_manager
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
 
     def generate(
         self,
@@ -495,11 +502,17 @@ class AnswerGenerator:
             raise TypeError("memo는 문자열이어야 합니다")
         if self._runner is None:
             raise PipelineError(ErrorCode.CONFIGURATION_ERROR, ErrorStage.ANSWER)
-        system_prompt = self._system_prompt()
         answer_input = (
             f"[Question]\n{question.strip()}\n\n[Memo]\n{memo.strip() or 'None'}"
         )
         high_risk_length = _is_oversized_or_repetitive(question, memo)
+        options: dict[str, str] = {}
+        if self._chooser is not None:
+            system_prompt, options["prompt_version"] = self._chooser.build_prompt(
+                PromptIdx.ANSWER, answer_input, self._dynamic_top_n, run_id=run_id
+            )
+        else:
+            system_prompt = self._system_prompt()
 
         # 2. 작업 스레드가 받은 토큰을 큐에 넣고, 끝나면 None과 실패 정보를 넣음
         tokens: Queue[str | None] = Queue()
@@ -533,6 +546,7 @@ class AnswerGenerator:
                         on_token=None,
                         stage=ErrorStage.ANSWER,
                         max_attempts=1,
+                        **options,
                     )
                     if reason == "stopped":
                         return
@@ -545,6 +559,7 @@ class AnswerGenerator:
                             on_token=None,
                             stage=ErrorStage.ANSWER,
                             max_attempts=1,
+                            **options,
                         )
                         if reason == "stopped":
                             return
@@ -564,6 +579,7 @@ class AnswerGenerator:
                     stage=ErrorStage.ANSWER,
                     has_emitted=has_emitted_output,
                     on_retry=san.reset,
+                    **options,
                 )
                 if reason == "stopped":
                     return  # 중지는 Main이 처리. 부분 답변은 이미 내보낸 토큰으로 보존

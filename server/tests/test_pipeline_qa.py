@@ -12,6 +12,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from app.data.dynamic_prompt_chooser import DynamicPromptChooser
 from app.data.prompt_manager import PromptManager
 from app.models.enums import EndReason, PromptIdx
 from app.runtime import frontier_client as fc
@@ -67,7 +68,12 @@ class RoutedLlama:
         self, *, messages: list[dict[str, str]], **kwargs: Any
     ) -> Iterator[dict[str, Any]]:
         system = next(m["content"] for m in messages if m["role"] == "system")
-        queue = self.outputs[self._task_of[system]]
+        task = next(
+            name
+            for base, name in self._task_of.items()
+            if system == base or system.startswith(base + "\n\n")
+        )
+        queue = self.outputs[task]
         output = queue.popleft() if len(queue) > 1 else queue[0]
         yield {
             "choices": [{"delta": {"content": output}, "finish_reason": "stop"}],
@@ -81,6 +87,15 @@ class RoutedLlama:
 @pytest.fixture(autouse=True)
 def no_retry_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fc, "RETRY_DELAYS", (0.0, 0.0))
+    # QA도 실제 선택·조립을 통과시키되 임베딩 다운로드나 외부 추론은 하지 않는다.
+    monkeypatch.setattr(
+        "app.api.services._default_prompt_chooser",
+        lambda prompts, chat: DynamicPromptChooser(
+            prompts,
+            chat_manager=chat,
+            embedder=lambda texts: [[1.0, 0.0] for _ in texts],
+        ),
+    )
 
 
 def use_model(monkeypatch: pytest.MonkeyPatch, outputs: dict[str, list[str]]) -> None:

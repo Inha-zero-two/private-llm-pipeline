@@ -127,6 +127,20 @@ def test_legacy_rule_uses_original_preference_and_keeps_standard_category(
         PDDetector(runner).detect(2, 1, 2, question, setting)
 
 
+def test_manual_request_records_composed_prompt_version(
+    connected: tuple[LocalLLMRunner, ScriptedLlama], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner, model = connected
+    model.outputs.append("최종 답변")
+    log_call = Mock()
+    monkeypatch.setattr(runner, "_log_call", log_call)
+    result = runner.manual_request(
+        "질문", "직접 조립한 프롬프트", run_id=7, prompt_version="base+dyn:examples"
+    )
+    assert result[0] == "최종 답변" and result[1]
+    assert log_call.call_args.kwargs["prompt_version"] == "base+dyn:examples"
+
+
 def test_parser_uses_judge_result_and_requires_all_model_output_fields() -> None:
     """완전한 별칭·필드명 입력은 허용하고 필수 필드 누락과 잘못된 자료형은 거부한다."""
     result = parser(

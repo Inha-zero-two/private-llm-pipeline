@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import time
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, TypeVar
 from unittest.mock import Mock
@@ -21,6 +21,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.app import create_app
+from app.data.chat_manager import ChatManager
+from app.data.dynamic_prompt_chooser import DynamicPromptChooser
 from app.data.prompt_manager import PromptManager
 from app.models.enums import EndReason, PromptIdx
 from app.pipeline.answer_generator import LIMITED_MESSAGES
@@ -65,6 +67,7 @@ class RoutedLlama:
         self.outputs = {name: deque(values) for name, values in outputs.items()}
         self.outputs.setdefault("CHECK", deque(["OK"]))
         self.calls: list[str] = []
+        self.system_prompts: list[tuple[str, str]] = []
         self.inputs: list[tuple[str, str]] = []
         self.detect_prompts: list[str] = []
         self._base_detect = prompts.get_prompt(PromptIdx.DETECT)
@@ -77,6 +80,11 @@ class RoutedLlama:
     ) -> Iterator[dict[str, Any]]:
         system = next(m["content"] for m in messages if m["role"] == "system")
         task = self._task_of.get(system)
+        if task is None:
+            for base, name in self._task_of.items():
+                if system.startswith(f"{base}\n\n"):
+                    task = name
+                    break
         if system.startswith(self._base_detect):
             task = "DETECT"
             self.detect_prompts.append(system)
@@ -84,6 +92,7 @@ class RoutedLlama:
             task = "COMPACTION"
         assert task is not None, f"알 수 없는 시스템 프롬프트: {system[:40]}"
         self.calls.append(task)
+        self.system_prompts.append((task, system))
         self.inputs.append((task, messages[-1]["content"]))
         queue = self.outputs.get(task)
         assert queue, f"{task} 작업의 출력을 정해 두지 않았습니다"
@@ -135,6 +144,26 @@ def no_retry_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fc, "RETRY_DELAYS", (0.0, 0.0))
 
 
+_EMBED_TOPICS = (
+    ("취업", "이직", "career", "job", "resume", "interview", "transition"),
+    ("건강", "당뇨", "식단", "health", "diet", "medication", "symptom"),
+    ("공부", "시험", "자격증", "study", "exam", "certification", "learning"),
+    ("개발", "파이썬", "서버", "python", "fastapi", "backend", "database"),
+    ("여행", "일정", "숙소", "travel", "itinerary", "hotel", "flight"),
+)
+
+
+def _keyword_embedder(texts: Sequence[str]) -> list[list[float]]:
+    """테스트용 결정적 키워드 기반 임베더 (모델 다운로드 없이 동작)."""
+    vectors: list[list[float]] = []
+    for text in texts:
+        lower = text.lower()
+        vec = [float(sum(1 for kw in group if kw in lower)) for group in _EMBED_TOPICS]
+        vec.append(0.1)  # 모든 벡터가 영벡터가 되지 않도록 최소 기준 축 추가
+        vectors.append(vec)
+    return vectors
+
+
 @pytest.fixture
 def make_client(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -143,7 +172,10 @@ def make_client(
     closed: set[int] = set()
 
     def make(
-        outputs: dict[str, list[str]], *, gateway: Gateway | None = None
+        outputs: dict[str, list[str]],
+        *,
+        gateway: Gateway | None = None,
+        dynamic: bool = True,
     ) -> tuple[TestClient, RoutedLlama, Gateway]:
         model = RoutedLlama(outputs)
         monkeypatch.setattr(
@@ -151,17 +183,34 @@ def make_client(
         )
         gateway = gateway or Gateway()
 
-        def frontier(prompts: PromptManager) -> FrontierClient:
+        def frontier(prompts: PromptManager, **options: Any) -> FrontierClient:
             return FrontierClient(
                 prompts,
                 api_key="sk-test",
                 base_url="https://gateway.test/v1",
                 env_file=None,
                 transport=httpx.MockTransport(gateway),
+                **options,
+            )
+
+        def prompt_chooser(
+            prompts: PromptManager, chat_manager: ChatManager
+        ) -> DynamicPromptChooser | None:
+            if not dynamic:
+                return None
+            return DynamicPromptChooser(
+                prompts,
+                chat_manager=chat_manager,
+                embedder=_keyword_embedder,
+                preload=True,
             )
 
         client = TestClient(
-            create_app(db_path=tmp_path / "chat.sqlite3", frontier_factory=frontier)
+            create_app(
+                db_path=tmp_path / "chat.sqlite3",
+                frontier_factory=frontier,
+                prompt_chooser_factory=prompt_chooser,
+            )
         )
         client.__enter__()
         clients.append(client)
@@ -366,6 +415,55 @@ def test_run_streams_steps_frontier_tokens_and_done(make_client: Any) -> None:
     assert chat["runs"][0]["status"] == "finished"
     # 모든 단계가 실제 모듈을 거쳐 로컬 모델에 요청했다
     assert {"DETECT", "NEEDS", "JUDGE", "WRITE", "ANSWER"} <= set(model.calls)
+    needs_prompt = next(
+        prompt for task, prompt in model.system_prompts if task == "NEEDS"
+    )
+    assert "Example:" in needs_prompt
+    assert any(
+        kw in needs_prompt.lower() for kw in ("career", "job", "resume", "interview")
+    )
+    stored_events = client.app.state.pipeline.services.chat_manager.get_events(run_id)
+    dyn_events = [e for e in stored_events if e.type == "dynamic_prompt"]
+    assert [e.payload["prompt_idx"] for e in dyn_events] == [
+        "DETECT",
+        "NEEDS",
+        "JUDGE",
+        "WRITE",
+        "FRONTIER",
+        "JUDGE",
+        "ANSWER",
+    ]
+    for event in dyn_events:
+        assert event.payload["top_n"] == 3
+        assert len(event.payload["selected_indices"]) == 3
+        assert event.payload["fallback"] is False
+
+
+@pytest.mark.parametrize("dynamic", [True, False])
+def test_dynamic_setting_applies_to_whole_pipeline(
+    make_client: Any, monkeypatch: pytest.MonkeyPatch, dynamic: bool
+) -> None:
+    monkeypatch.setenv("DYNAMIC_PROMPT_TOP_N", "1")
+    client, model, gateway = make_client(SIMPLE_RUN, dynamic=dynamic)
+    _, run_id = start(client, "일반적인 준비 방법")
+    wait_finished(client, run_id)
+    stored = client.app.state.pipeline.services.chat_manager.get_events(run_id)
+    selected = [event.payload for event in stored if event.type == "dynamic_prompt"]
+    assert bool(selected) is dynamic
+    for event in selected:
+        assert event["top_n"] == 1 and len(event["selected_indices"]) == 1
+    prompts = PromptManager()
+    for stage, prompt in model.system_prompts:
+        if stage != "CHECK":
+            base = prompts.get_prompt(PromptIdx(stage))
+            assert prompt.startswith(base + "\n\n") if dynamic else prompt == base
+    assert gateway.requests == [REQUEST]
+    # manual_request로 생성한 답변에도 동적 버전이 보존된다.
+    answer_log = next(
+        event.payload for event in reversed(stored) if event.type == "llm_call"
+    )
+    assert answer_log["output"] == ANSWER
+    assert ("+dyn:" in (answer_log["prompt_version"] or "")) is dynamic
 
 
 def test_reconnect_resends_only_after_last_event_id(make_client: Any) -> None:
@@ -692,7 +790,11 @@ def test_privacy_setting_is_parsed_saved_and_applied(make_client: Any) -> None:
     assert model.calls.count("PARSE_RULES") == 2
     assert "MATCH_RULES" in model.calls
     assert "GUARD" in model.calls
-    assert model.detect_prompts == [PromptManager().get_prompt(PromptIdx.DETECT)]
+    assert len(model.detect_prompts) == 1
+    assert model.detect_prompts[0].startswith(
+        PromptManager().get_prompt(PromptIdx.DETECT) + "\n\n"
+    )
+    assert "Additional protected targets" not in model.detect_prompts[0]
 
 
 def test_custom_rule_reaches_consent_and_survives_restart(make_client: Any) -> None:

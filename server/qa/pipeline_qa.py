@@ -461,7 +461,9 @@ async def run_all(
     )
     recorder = _Recorder(inner)
 
-    def frontier_factory(prompts: PromptManager | None) -> FrontierClient:
+    def frontier_factory(
+        prompts: PromptManager | None, **options: Any
+    ) -> FrontierClient:
         if frontier == "mock":
             return FrontierClient(
                 prompts,
@@ -469,8 +471,9 @@ async def run_all(
                 base_url=MOCK_BASE_URL,
                 env_file=None,
                 transport=recorder,
+                **options,
             )
-        return FrontierClient(prompts, transport=recorder)
+        return FrontierClient(prompts, transport=recorder, **options)
 
     pipeline = Pipeline(
         db_path, runner_factory=runner_factory, frontier_factory=frontier_factory

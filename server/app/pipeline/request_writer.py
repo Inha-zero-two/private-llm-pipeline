@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from app.config import DEFAULT_DYNAMIC_TOP_N
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
 from app.privacy.pd_detector import LLM_CATEGORY_LABEL, PDItem
 from app.runtime.context_manager import COMPACTION_LIMIT
 
 if TYPE_CHECKING:
+    from app.data.dynamic_prompt_chooser import DynamicPromptChooser
     from app.runtime.local_llm_runner import LocalLLMRunner
 
 # 요청문 모델 입력(시스템 프롬프트 제외)의 최대 토큰 수.
@@ -35,9 +37,17 @@ class RequestWriter:
     결과만으로 전송을 허가하지 않음. 모든 요청문은 Main에서 LeakGuard 검사를 거침.
     """
 
-    def __init__(self, local_llm_runner: LocalLLMRunner | None = None) -> None:
-        """로컬 모델 실행기 저장."""
+    def __init__(
+        self,
+        local_llm_runner: LocalLLMRunner | None = None,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        *,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
+    ) -> None:
+        """로컬 모델 실행기와 공유 동적 프롬프트 선택기 저장."""
         self._runner = local_llm_runner
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
 
     def write(
         self,
@@ -127,11 +137,20 @@ class RequestWriter:
         """Runner로 텍스트를 생성하고 정리. 실패·중지·빈 답변·입력 초과는 None."""
         if self._runner is None:
             raise PipelineError(ErrorCode.CONFIGURATION_ERROR, ErrorStage(prompt_idx))
+        options: dict[str, str] = {}
+        if self._chooser is not None:
+            options["system_prompt"], options["prompt_version"] = (
+                self._chooser.build_prompt(
+                    prompt_idx, input_, self._dynamic_top_n, run_id=run_id
+                )
+            )
         # 입력이 한도를 넘으면 모델을 부르지 않고 실패로 처리
-        if len(self._runner.tokenize(input_)) > _input_limit(self._runner, prompt_idx):
+        if len(self._runner.tokenize(input_)) > _input_limit(
+            self._runner, prompt_idx, options.get("system_prompt")
+        ):
             raise PipelineError(ErrorCode.INPUT_LIMIT_EXCEEDED, ErrorStage(prompt_idx))
         output, ok, *_, reason = self._runner.request(
-            run_id, input_, prompt_idx, chat_id
+            run_id, input_, prompt_idx, chat_id, **options
         )
         if not ok:
             raise model_failure(reason, ErrorStage(prompt_idx))
@@ -147,14 +166,17 @@ class RequestWriter:
         return cleaned
 
 
-def _input_limit(runner: LocalLLMRunner, prompt_idx: PromptIdx) -> int:
+def _input_limit(
+    runner: LocalLLMRunner, prompt_idx: PromptIdx, system_prompt: str | None = None
+) -> int:
     """INPUT_TOKEN_LIMIT와 Runner의 실제 입력 한도 중 작은 값.
 
     시스템 프롬프트가 길면 Runner 한도가 더 작아질 수 있어 함께 확인.
     """
-    if runner.prompt_manager is None:
-        return INPUT_TOKEN_LIMIT
-    system_prompt = runner.prompt_manager.get_prompt(prompt_idx)
+    if system_prompt is None:
+        if runner.prompt_manager is None:
+            return INPUT_TOKEN_LIMIT
+        system_prompt = runner.prompt_manager.get_prompt(prompt_idx)
     return min(INPUT_TOKEN_LIMIT, runner.get_input_limit(system_prompt))
 
 

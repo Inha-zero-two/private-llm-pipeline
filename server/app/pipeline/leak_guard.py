@@ -5,12 +5,14 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from app.config import DEFAULT_DYNAMIC_TOP_N
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
 from app.models.llm_results import GuardResult
 from app.privacy.pd_detector import PDItem
 
 if TYPE_CHECKING:
+    from app.data.dynamic_prompt_chooser import DynamicPromptChooser
     from app.runtime.local_llm_runner import LocalLLMRunner
 
 CHUNK_SIZE = 8
@@ -80,9 +82,17 @@ class LeakGuard:
     통과(passed=True)한 요청문만 Main이 FrontierClient로 보냄.
     """
 
-    def __init__(self, local_llm_runner: LocalLLMRunner | None = None) -> None:
-        """로컬 모델 실행기 저장."""
+    def __init__(
+        self,
+        local_llm_runner: LocalLLMRunner | None = None,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        *,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
+    ) -> None:
+        """로컬 모델 실행기와 공유 동적 프롬프트 선택기 저장."""
         self._runner = local_llm_runner
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
 
     def detect(
         self,
@@ -132,8 +142,15 @@ class LeakGuard:
         for start in range(0, len(remaining_items), CHUNK_SIZE):
             chunk = remaining_items[start : start + CHUNK_SIZE]
             guard_input = self.build_guard_input(request_text, chunk)
+            options: dict[str, str] = {}
+            if self._chooser is not None:
+                options["system_prompt"], options["prompt_version"] = (
+                    self._chooser.build_prompt(
+                        PromptIdx.GUARD, guard_input, self._dynamic_top_n, run_id=run_id
+                    )
+                )
             hit_idx, ok, *_, reason = self._runner.request(
-                run_id, guard_input, PromptIdx.GUARD, chat_id
+                run_id, guard_input, PromptIdx.GUARD, chat_id, **options
             )
             if not ok:
                 raise model_failure(reason, ErrorStage.GUARD)

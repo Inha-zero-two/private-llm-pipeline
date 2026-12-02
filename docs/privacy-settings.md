@@ -4,6 +4,8 @@
 [화면 API 명세](screen-api-spec.md)의 API-09·10을 기준으로 한다.
 `ChatManager`와 `LocalLLMRunner`를 생성자로 주입하며 DB나 모델을 직접 생성하지 않는다.
 
+공유 `dynamic_prompt_chooser`와 `dynamic_top_n`을 선택 인자로 받으면 PARSE_RULES와 MATCH_RULES에 각각 현재 설정문 또는 항목·규칙 JSON을 기준으로 예시를 붙인다. 설정은 계속 실행 시작 시점에 고정하며 금지 우선순위와 검증 계약을 유지한다. [동적 프롬프트 가이드](dynamic-prompt-chooser.md)에 후보와 설정을 정리했다.
+
 ```python
 privacy = PrivacySettings(chat_manager=chats, local_llm_runner=runner)
 privacy.load_rules()  # 시작 시 설정 ID·규칙 복원

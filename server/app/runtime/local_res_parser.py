@@ -40,6 +40,7 @@ OUTPUT_FORMAT: dict[PromptIdx, tuple[TypeAdapter[ParsedResult], str | None] | No
     PromptIdx.REWRITE: None,
     PromptIdx.ANSWER: None,
     PromptIdx.MEMO_SUMMARY: None,
+    PromptIdx.CONTEXT_SUMMARY: None,
 }
 
 

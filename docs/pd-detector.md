@@ -2,6 +2,8 @@
 
 **파일:** [pd_detector.py](../server/app/privacy/pd_detector.py)
 
+선택 인자 `dynamic_prompt_chooser`와 `dynamic_top_n`으로 DETECT 예시를 결합한다. 추가 보호 규칙은 예시 뒤에 붙여 현재 실행의 규칙을 보존한다. 공유 선택기의 설정과 예시는 [동적 프롬프트 가이드](dynamic-prompt-chooser.md)를 참고한다.
+
 ## 구현 내역
 
 - **분류:** 0 식별정보, 1 민감정보, 2 속성정보, 3 기타. 기타는 실행의 추가 보호 규칙으로 검출한 질문 속 원문이다. 같은 원문이 기존 분류와 겹치면 기존 분류를 우선한다.

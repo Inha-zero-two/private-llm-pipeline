@@ -2,6 +2,8 @@
 
 [ContextManager](../server/app/runtime/context_manager.py)는 채팅의 이전 사용자 질문·실제 최종 답변을 복원하고 모델 입력 예산에 따라 압축한다. 내부 작업용 임시 대화는 별도로 관리한다.
 
+Runner에 주입한 `dynamic_prompt_chooser`, `dynamic_top_n`은 생성하는 ContextManager에도 전달된다. 선택기가 있으면 `CONTEXT_SUMMARY` 예시를 이전 대화에서 선택하고 `{target_tokens}`를 현재 목표로 치환한다. 조립된 프롬프트의 실제 입력 예산을 검사하며 압축 실패 시 원문과 DB 상태를 유지한다. [동적 프롬프트 가이드](dynamic-prompt-chooser.md)에 메모 요약과의 구분 및 설정을 정리했다.
+
 ## 채팅 대화의 저장과 복원
 
 - 저장 기준은 `(chat_id, context_key="conversation")`이다. 질문·답변을 저장할 때 메시지와 context_entries의 context_seq를 같은 트랜잭션에서 추가한다. 원본 messageId의 중복 반영은 고유 제약으로 막는다.
