@@ -27,6 +27,8 @@ DEFAULT_DYNAMIC_PROMPT_FILE = (
 )
 # 임의 후보군 직접 호출 시 캐시가 무한정 커지지 않도록 상한을 둔다.
 MAX_VECTOR_CACHE_SIZE = 1024
+# 긴 단계별 입력 예시를 한 번에 패딩·추론하면 시작 시 메모리가 급증한다.
+EMBEDDING_BATCH_SIZE = 8
 EMBEDDING_GEMMA2_QUERY_PREFIX = "task: search result | query: "
 EMBEDDING_GEMMA2_DOC_PREFIX = "title: none | text: "
 EMBEDDING_GEMMA2_MAX_LENGTH = 8192
@@ -299,7 +301,13 @@ class DynamicPromptChooser:
             dict.fromkeys(text for text in candidates if text not in self._vector_cache)
         )
         if missing:
-            computed = self._embed_texts_locked(missing, is_query=False)
+            computed: list[tuple[float, ...]] = []
+            for start in range(0, len(missing), EMBEDDING_BATCH_SIZE):
+                computed.extend(
+                    self._embed_texts_locked(
+                        missing[start : start + EMBEDDING_BATCH_SIZE], is_query=False
+                    )
+                )
             if len(self._vector_cache) < MAX_VECTOR_CACHE_SIZE:
                 remaining = MAX_VECTOR_CACHE_SIZE - len(self._vector_cache)
                 for text, vec in list(zip(missing, computed))[:remaining]:
