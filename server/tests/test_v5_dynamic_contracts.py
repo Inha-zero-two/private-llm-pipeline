@@ -3,9 +3,13 @@
 import hashlib
 import json
 import re
+from unittest.mock import Mock
+
+import pytest
 
 from app.data.dynamic_prompt_chooser import DEFAULT_DYNAMIC_PROMPT_FILE
 from app.data.prompt_manager import DEFAULT_PROMPT_FILE
+from app.pipeline.answer_generator import AnswerGenerator
 
 
 def candidates(stage: str) -> list[dict[str, object]]:
@@ -66,3 +70,51 @@ def test_judge_examples_follow_round_zero_and_consent_boundaries() -> None:
             covered_placeholder += 1
             assert result["enough"] and not result["needConsent"]
     assert round_zero >= 3 and covered_placeholder and blocked >= 2
+
+
+def test_writer_examples_preserve_v5_headers_and_copy_without_redactions() -> None:
+    copied = 0
+    for candidate in candidates("WRITE"):
+        input_, output = example_parts(candidate)
+        assert "[Question]\n" in input_
+        assert "[Forbidden Personal Data]\n" in input_
+        if input_.startswith("[Question]\nExplain async cleanup"):
+            copied += 1
+            question = input_.split("[Question]\n", 1)[1].split("\n\n[", 1)[0]
+            assert output == question
+    assert copied
+    for candidate in candidates("REWRITE"):
+        input_, _ = example_parts(candidate)
+        assert "[Previous Request]\n" in input_
+        assert "[Personal Data to Fix]\n" in input_
+
+
+@pytest.mark.parametrize("oversized", [False, True])
+def test_answer_versions_survive_v5_streaming_and_length_recovery(
+    oversized: bool,
+) -> None:
+    runner = Mock()
+    chooser = Mock()
+    chooser.build_prompt.return_value = ("V5 base plus selected examples", "v5+dyn")
+    if oversized:
+        runner.manual_request.side_effect = [
+            ("", False, 1, 1, "length_failed"),
+            ("Final answer.", True, 1, 1, "stop"),
+        ]
+    else:
+
+        def respond(*args: object, **kwargs: object) -> tuple[object, ...]:
+            kwargs["on_token"]("Final answer.")
+            return "Final answer.", True, 1, 1, "stop"
+
+        runner.manual_request.side_effect = respond
+    memo = "x" * 12_001 if oversized else "short memo"
+    answer = AnswerGenerator(runner, dynamic_prompt_chooser=chooser)
+    assert (
+        "".join(answer.generate("Explain cleanup.", memo, run_id=1)) == "Final answer."
+    )
+    assert runner.manual_request.call_count == (2 if oversized else 1)
+    for call in runner.manual_request.call_args_list:
+        assert call.args[0].startswith("[Question]\nExplain cleanup.\n\n[Memo]\n")
+        assert call.args[1].startswith("V5 base plus selected examples")
+        assert call.kwargs["prompt_version"] == "v5+dyn"

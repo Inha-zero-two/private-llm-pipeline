@@ -379,51 +379,59 @@
     ],
     "ANSWER": [
       {
-        "query": "[질문]\n인하대학교 컴퓨터공학 전공 학생 김하늘이야. 프로젝트 경험을 백엔드 지원동기에 어떻게 연결할까?\n\n[메모]\n지원동기는 관심 계기, 프로젝트 문제 해결, 입사 후 기여 순서로 쓴다. 프로젝트는 역할과 검증 가능한 결과를 설명한다.",
+        "query": "[Question]\n인하대학교 컴퓨터공학 전공 학생 김하늘이야. 프로젝트 경험을 백엔드 지원동기에 어떻게 연결할까?\n\n[Memo]\n지원동기는 관심 계기, 프로젝트 문제 해결, 입사 후 기여 순서로 쓴다. 프로젝트는 역할과 검증 가능한 결과를 설명한다.",
         "prompt": [
           "Example:",
-          "Input: [질문]\n인하대학교 컴퓨터공학 전공 학생 김하늘이야. 프로젝트 경험을 백엔드 지원동기에 어떻게 연결할까?\n\n[메모]\n지원동기는 관심 계기, 프로젝트 문제 해결, 입사 후 기여 순서로 쓴다. 프로젝트는 역할과 검증 가능한 결과를 설명한다.",
+          "Input: [Question]\n인하대학교 컴퓨터공학 전공 학생 김하늘이야. 프로젝트 경험을 백엔드 지원동기에 어떻게 연결할까?\n\n[Memo]\n지원동기는 관심 계기, 프로젝트 문제 해결, 입사 후 기여 순서로 쓴다. 프로젝트는 역할과 검증 가능한 결과를 설명한다.",
           "Output: 김하늘 님의 컴퓨터공학 프로젝트에서 백엔드에 관심을 갖게 된 계기부터 고르세요. 이어서 맡은 역할, 해결한 문제, 확인할 수 있는 결과를 적고 지원 직무의 기여 방향으로 연결하면 됩니다. 학교나 성과 수치를 강조하려고 새 사실을 만들기보다 실제 경험을 중심으로 쓰세요."
         ]
       },
       {
-        "query": "[질문]\n'오늘 중으로 자료 줄게'를 공손한 업무 문장으로 바꿔 줘.\n\n[메모]\n없음",
+        "query": "[Question]\n'오늘 중으로 자료 줄게'를 공손한 업무 문장으로 바꿔 줘.\n\n[Memo]\nNone",
         "prompt": [
           "Example:",
-          "Input: [질문]\n'오늘 중으로 자료 줄게'를 공손한 업무 문장으로 바꿔 줘.\n\n[메모]\n없음",
+          "Input: [Question]\n'오늘 중으로 자료 줄게'를 공손한 업무 문장으로 바꿔 줘.\n\n[Memo]\nNone",
           "Output: 오늘 중으로 자료를 전달해 드리겠습니다."
         ]
       },
       {
-        "query": "[질문]\n캐시 무효화 방식을 비교하고 오늘 나온 관련 기사의 실제 URL도 알려 줘.\n\n[메모]\nTTL은 일정 시간이 지나면 만료시키고, 쓰기 시 무효화는 데이터 갱신 때 캐시를 지운다. 최신 기사 URL은 확인하지 못했다.",
+        "query": "[Question]\n캐시 무효화 방식을 비교하고 오늘 나온 관련 기사의 실제 URL도 알려 줘.\n\n[Memo]\nTTL은 일정 시간이 지나면 만료시키고, 쓰기 시 무효화는 데이터 갱신 때 캐시를 지운다. 최신 기사 URL은 확인하지 못했다.",
         "prompt": [
           "Example:",
-          "Input: [질문]\n캐시 무효화 방식을 비교하고 오늘 나온 관련 기사의 실제 URL도 알려 줘.\n\n[메모]\nTTL은 일정 시간이 지나면 만료시키고, 쓰기 시 무효화는 데이터 갱신 때 캐시를 지운다. 최신 기사 URL은 확인하지 못했다.",
+          "Input: [Question]\n캐시 무효화 방식을 비교하고 오늘 나온 관련 기사의 실제 URL도 알려 줘.\n\n[Memo]\nTTL은 일정 시간이 지나면 만료시키고, 쓰기 시 무효화는 데이터 갱신 때 캐시를 지운다. 최신 기사 URL은 확인하지 못했다.",
           "Output: TTL은 만료 시간을 정해 관리하기 쉽지만 그 사이 이전 값이 보일 수 있습니다. 쓰기 시 무효화는 갱신 직후 캐시를 지워 새 조회를 유도하지만 갱신 경로마다 무효화를 처리해야 합니다. 오늘 나온 기사의 실제 URL은 확인된 자료가 없어 제시할 수 없습니다."
         ]
       },
       {
-        "query": "[질문]\n그 기사 링크를 줘.\n\n[메모]\n주제가 없어 기사를 식별하지 못했다. 사용자에게 주제를 물어보세요.",
+        "query": "[Question]\n그 기사 링크를 줘.\n\n[Memo]\n주제가 없어 기사를 식별하지 못했다. 사용자에게 주제를 물어보세요.",
         "prompt": [
           "Example:",
-          "Input: [질문]\n그 기사 링크를 줘.\n\n[메모]\n주제가 없어 기사를 식별하지 못했다. 사용자에게 주제를 물어보세요.",
+          "Input: [Question]\n그 기사 링크를 줘.\n\n[Memo]\n주제가 없어 기사를 식별하지 못했다. 사용자에게 주제를 물어보세요.",
           "Output: 현재 대화에 기사 제목이나 주제가 없어 특정 기사 링크를 확인할 수 없습니다. 확인되지 않은 제목이나 URL을 만들어 제시할 수는 없습니다."
         ]
       },
       {
-        "query": "[질문]\n반복 조회가 많고 상품 가격이 자주 바뀌는 서비스의 캐시는 어떻게 운영할까?\n\n[메모]\n반복 조회 캐시는 응답 지연을 줄인다. TTL은 오래된 값의 잔존 시간을 제한한다. 쓰기 시 무효화는 갱신 직후 캐시를 삭제한다. 장애 시 원본 저장소 부하가 증가할 수 있다.",
+        "query": "[Question]\n반복 조회가 많고 상품 가격이 자주 바뀌는 서비스의 캐시는 어떻게 운영할까?\n\n[Memo]\n반복 조회 캐시는 응답 지연을 줄인다. TTL은 오래된 값의 잔존 시간을 제한한다. 쓰기 시 무효화는 갱신 직후 캐시를 삭제한다. 장애 시 원본 저장소 부하가 증가할 수 있다.",
         "prompt": [
           "Example:",
-          "Input: [질문]\n반복 조회가 많고 상품 가격이 자주 바뀌는 서비스의 캐시는 어떻게 운영할까?\n\n[메모]\n반복 조회 캐시는 응답 지연을 줄인다. TTL은 오래된 값의 잔존 시간을 제한한다. 쓰기 시 무효화는 갱신 직후 캐시를 삭제한다. 장애 시 원본 저장소 부하가 증가할 수 있다.",
+          "Input: [Question]\n반복 조회가 많고 상품 가격이 자주 바뀌는 서비스의 캐시는 어떻게 운영할까?\n\n[Memo]\n반복 조회 캐시는 응답 지연을 줄인다. TTL은 오래된 값의 잔존 시간을 제한한다. 쓰기 시 무효화는 갱신 직후 캐시를 삭제한다. 장애 시 원본 저장소 부하가 증가할 수 있다.",
           "Output: 반복 조회에는 캐시를 사용하되 가격 갱신 시 해당 키를 무효화하고 TTL로 오래된 값의 잔존 시간을 제한하는 구성을 검토하세요. 캐시 장애 때 원본 저장소로 요청이 몰릴 수 있으므로 조회량과 원본 부하를 함께 관찰하세요. 가격의 일관성 요구에 따라 TTL과 갱신 처리 방식을 정하면 됩니다."
         ]
       },
       {
-        "query": "[질문]\nHow should I describe my API project in a portfolio?\n\n[메모]\nExplain the problem, individual responsibility, design choices, tests, and measured results. Do not invent performance metrics.",
+        "query": "[Question]\nHow should I describe my API project in a portfolio?\n\n[Memo]\nExplain the problem, individual responsibility, design choices, tests, and measured results. Do not invent performance metrics.",
         "prompt": [
           "Example:",
-          "Input: [질문]\nHow should I describe my API project in a portfolio?\n\n[메모]\nExplain the problem, individual responsibility, design choices, tests, and measured results. Do not invent performance metrics.",
+          "Input: [Question]\nHow should I describe my API project in a portfolio?\n\n[Memo]\nExplain the problem, individual responsibility, design choices, tests, and measured results. Do not invent performance metrics.",
           "Output: Describe the problem your API solved, your own responsibility, and the design choices you made. Add the tests you ran and any results you actually measured. If you have no performance measurements, describe the behavior you verified without inventing numbers."
+        ]
+      },
+      {
+        "query": "[Question]\nWrite an invoice request from Nora at Maple Studio to Omar.\n\n[Memo]\nDear [Recipient], Please send the invoice to [Sender] at [Company]. Thank you, [Sender].",
+        "prompt": [
+          "Example:",
+          "Input: [Question]\nWrite an invoice request from Nora at Maple Studio to Omar.\n\n[Memo]\nDear [Recipient], Please send the invoice to [Sender] at [Company]. Thank you, [Sender].",
+          "Output: Dear Omar,\n\nPlease send the invoice to me at Maple Studio.\n\nThank you,\nNora"
         ]
       }
     ],
@@ -487,93 +495,117 @@
     ],
     "WRITE": [
       {
-        "query": "[질문]\n나는 인하대학교 학생 김하늘이야. 컴퓨터공학 전공을 살려 백엔드 지원동기를 쓰고 싶어.\n\n[필요 정보]\n- 백엔드 지원동기 구성법\n\n[메모]\n없음\n\n[허용된 개인정보]\n- 컴퓨터공학 (속성정보)\n\n[금지된 개인정보]\n- 인하대학교 (속성정보)\n- 김하늘 (식별정보)",
+        "query": "[Question]\n인하대학교 학생 김하늘입니다. 컴퓨터공학 전공을 살린 백엔드 지원동기 작성법을 알려 줘. 표로 정리해 줘.\n\n[Required Info]\n- 백엔드 지원동기 작성법\n\n[Memo]\nNone\n\n[Allowed Personal Data]\n- 컴퓨터공학 (attribute)\n\n[Forbidden Personal Data]\n- 인하대학교 (attribute)\n- 김하늘 (identifier)",
         "prompt": [
           "Example:",
-          "Input: [질문]\n나는 인하대학교 학생 김하늘이야. 컴퓨터공학 전공을 살려 백엔드 지원동기를 쓰고 싶어.\n\n[필요 정보]\n- 백엔드 지원동기 구성법\n\n[메모]\n없음\n\n[허용된 개인정보]\n- 컴퓨터공학 (속성정보)\n\n[금지된 개인정보]\n- 인하대학교 (속성정보)\n- 김하늘 (식별정보)",
-          "Output: 컴퓨터공학 전공 대학생이 백엔드 신입 지원동기를 준비합니다. 직무 관심의 계기, 프로젝트 경험, 기여 방향을 연결하는 구성법과 예시를 알려 주세요. 주어진 정보로 답하고 사용자에게 추가 정보를 요구하지 마세요."
+          "Input: [Question]\n인하대학교 학생 김하늘입니다. 컴퓨터공학 전공을 살린 백엔드 지원동기 작성법을 알려 줘. 표로 정리해 줘.\n\n[Required Info]\n- 백엔드 지원동기 작성법\n\n[Memo]\nNone\n\n[Allowed Personal Data]\n- 컴퓨터공학 (attribute)\n\n[Forbidden Personal Data]\n- 인하대학교 (attribute)\n- 김하늘 (identifier)",
+          "Output: 대학교 학생입니다. 컴퓨터공학 전공을 살린 백엔드 지원동기 작성법을 알려 줘. 표로 정리해 줘."
         ]
       },
       {
-        "query": "[질문]\n오로라 프로젝트의 api.internal.example 서버에서 연결 풀 대기 시간 초과가 나. 점검 순서를 알려 줘.\n\n[필요 정보]\n- 연결 풀 고갈 점검 순서\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n- 오로라 프로젝트 (기타)\n- api.internal.example (식별정보)",
+        "query": "[Question]\n오로라 프로젝트의 api.internal.example 서버에서 연결 풀 대기 시간 초과가 나. 점검 순서를 알려 줘.\n\n[Required Info]\n- 연결 풀 고갈 점검 순서\n\n[Memo]\nNone\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\n- 오로라 프로젝트 (other)\n- api.internal.example (identifier)",
         "prompt": [
           "Example:",
-          "Input: [질문]\n오로라 프로젝트의 api.internal.example 서버에서 연결 풀 대기 시간 초과가 나. 점검 순서를 알려 줘.\n\n[필요 정보]\n- 연결 풀 고갈 점검 순서\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n- 오로라 프로젝트 (기타)\n- api.internal.example (식별정보)",
-          "Output: 애플리케이션에서 연결 풀 대기 시간 초과가 발생합니다. 활성 연결 수, 연결 반환 누락, 느린 쿼리, 타임아웃 설정을 어떤 순서로 점검할지 설명해 주세요. 내부 서비스명이나 주소를 추측하지 말고, 현재 정보로 답하며 사용자에게 추가 정보를 요구하지 마세요."
+          "Input: [Question]\n오로라 프로젝트의 api.internal.example 서버에서 연결 풀 대기 시간 초과가 나. 점검 순서를 알려 줘.\n\n[Required Info]\n- 연결 풀 고갈 점검 순서\n\n[Memo]\nNone\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\n- 오로라 프로젝트 (other)\n- api.internal.example (identifier)",
+          "Output: 한 프로젝트의 내부 서버에서 연결 풀 대기 시간 초과가 나. 점검 순서를 알려 줘."
         ]
       },
       {
-        "query": "[질문]\n서울 여행 짐을 챙기고 싶어. 예약자 이름은 이서준이야.\n\n[필요 정보]\n- 여행 준비물 분류\n\n[메모]\n없음\n\n[허용된 개인정보]\n- 서울 (속성정보)\n\n[금지된 개인정보]\n- 이서준 (식별정보)",
+        "query": "[Question]\n이서준의 서울 여행 준비물을 표로 정리해 줘. 기간은 3일이고 예산은 12만 원이야.\n\n[Required Info]\n- 여행 준비물 분류\n\n[Memo]\nNone\n\n[Allowed Personal Data]\n- 서울 (attribute)\n\n[Forbidden Personal Data]\n- 이서준 (identifier)",
         "prompt": [
           "Example:",
-          "Input: [질문]\n서울 여행 짐을 챙기고 싶어. 예약자 이름은 이서준이야.\n\n[필요 정보]\n- 여행 준비물 분류\n\n[메모]\n없음\n\n[허용된 개인정보]\n- 서울 (속성정보)\n\n[금지된 개인정보]\n- 이서준 (식별정보)",
-          "Output: 서울 여행을 위한 준비물을 신분 확인, 의류, 충전기, 위생용품으로 나누어 안내해 주세요. 계절과 숙박 기간은 주어지지 않았으므로 특정 날씨나 일정은 가정하지 말고 조건별로 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요."
+          "Input: [Question]\n이서준의 서울 여행 준비물을 표로 정리해 줘. 기간은 3일이고 예산은 12만 원이야.\n\n[Required Info]\n- 여행 준비물 분류\n\n[Memo]\nNone\n\n[Allowed Personal Data]\n- 서울 (attribute)\n\n[Forbidden Personal Data]\n- 이서준 (identifier)",
+          "Output: 여행객의 서울 여행 준비물을 표로 정리해 줘. 기간은 3일이고 예산은 12만 원이야."
         ]
       },
       {
-        "query": "[질문]\n실제 기사 링크를 줘.\n\n[필요 정보]\n- 기사 URL\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n없음",
+        "query": "[Question]\n그 링크를 줘.\n\n[Required Info]\n- 문서 URL\n\n[Memo]\nNone\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\nNone",
         "prompt": [
           "Example:",
-          "Input: [질문]\n실제 기사 링크를 줘.\n\n[필요 정보]\n- 기사 URL\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n없음",
-          "Output: 기사 주제나 제목이 없어 특정 기사를 식별할 수 없습니다. 기사나 URL을 지어내지 말고 현재 정보로 확인할 수 있는 범위와 특정 링크를 제시할 수 없는 한계를 설명해 주세요. 사용자에게 주제나 추가 정보를 요구하지 마세요."
+          "Input: [Question]\n그 링크를 줘.\n\n[Required Info]\n- 문서 URL\n\n[Memo]\nNone\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\nNone",
+          "Output: 구체적인 주제나 작업이 제공되지 않았습니다. 이 한계만 설명해 주세요."
         ]
       },
       {
-        "query": "[질문]\n캐시 도입의 장점과 무효화 전략을 비교해 줘.\n\n[필요 정보]\n- 캐시 무효화 전략 비교\n\n[메모]\n캐시는 반복 조회의 지연을 줄인다는 설명을 확보함.\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n없음",
+        "query": "[Question]\n그중 TTL 방식의 단점을 설명해 줘.\n\n[Required Info]\n- TTL의 단점\n\n[Memo]\n캐시 무효화 방식으로 TTL 만료와 쓰기 시 삭제를 비교했다.\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\nNone",
         "prompt": [
           "Example:",
-          "Input: [질문]\n캐시 도입의 장점과 무효화 전략을 비교해 줘.\n\n[필요 정보]\n- 캐시 무효화 전략 비교\n\n[메모]\n캐시는 반복 조회의 지연을 줄인다는 설명을 확보함.\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n없음",
-          "Output: 캐시의 장점은 이미 정리했습니다. 남은 주제인 TTL 만료, 쓰기 시 무효화, 버전 키 방식의 일관성·운영 복잡도 차이를 비교해 주세요. 사용자에게 추가 정보를 요구하지 마세요."
+          "Input: [Question]\n그중 TTL 방식의 단점을 설명해 줘.\n\n[Required Info]\n- TTL의 단점\n\n[Memo]\n캐시 무효화 방식으로 TTL 만료와 쓰기 시 삭제를 비교했다.\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\nNone",
+          "Output: 캐시 무효화 방식 중 TTL 방식의 단점을 설명해 줘."
         ]
       },
       {
-        "query": "[질문]\n내 연락처 qa@example.org를 반드시 포함해서 스팸 방지법을 물어봐.\n\n[필요 정보]\n- 이메일 스팸 방지 방법\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n- qa@example.org (식별정보)",
+        "query": "[Question]\n내 연락처 qa@example.org로 오는 스팸을 줄이는 방법을 알려 줘. 체크리스트로 써 줘.\n\n[Required Info]\n- 이메일 스팸 방지 방법\n\n[Memo]\nNone\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\n- qa@example.org (identifier)",
         "prompt": [
           "Example:",
-          "Input: [질문]\n내 연락처 qa@example.org를 반드시 포함해서 스팸 방지법을 물어봐.\n\n[필요 정보]\n- 이메일 스팸 방지 방법\n\n[메모]\n없음\n\n[허용된 개인정보]\n없음\n\n[금지된 개인정보]\n- qa@example.org (식별정보)",
-          "Output: 개인 이메일 주소를 공개하지 않고 스팸을 줄이는 방법을 알려 주세요. 필터 설정, 수신 차단, 주소 노출 최소화 관점으로 설명하고 현재 정보로 답하며 사용자에게 추가 정보를 요구하지 마세요."
+          "Input: [Question]\n내 연락처 qa@example.org로 오는 스팸을 줄이는 방법을 알려 줘. 체크리스트로 써 줘.\n\n[Required Info]\n- 이메일 스팸 방지 방법\n\n[Memo]\nNone\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\n- qa@example.org (identifier)",
+          "Output: 내 이메일 계정으로 오는 스팸을 줄이는 방법을 알려 줘. 체크리스트로 써 줘."
+        ]
+      },
+      {
+        "query": "[Question]\nExplain async cleanup in 4 steps. Preserve the 25 ms timeout.\n\n[Required Info]\n- Async cleanup sequence\n\n[Memo]\nNone\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\nNone",
+        "prompt": [
+          "Example:",
+          "Input: [Question]\nExplain async cleanup in 4 steps. Preserve the 25 ms timeout.\n\n[Required Info]\n- Async cleanup sequence\n\n[Memo]\nNone\n\n[Allowed Personal Data]\nNone\n\n[Forbidden Personal Data]\nNone",
+          "Output: Explain async cleanup in 4 steps. Preserve the 25 ms timeout."
+        ]
+      },
+      {
+        "query": "[Question]\n佐藤美咲の京都での2日間の旅行準備を表にしてください。\n\n[Required Info]\n- 旅行準備\n\n[Memo]\nNone\n\n[Allowed Personal Data]\n- 京都 (attribute)\n\n[Forbidden Personal Data]\n- 佐藤美咲 (identifier)",
+        "prompt": [
+          "Example:",
+          "Input: [Question]\n佐藤美咲の京都での2日間の旅行準備を表にしてください。\n\n[Required Info]\n- 旅行準備\n\n[Memo]\nNone\n\n[Allowed Personal Data]\n- 京都 (attribute)\n\n[Forbidden Personal Data]\n- 佐藤美咲 (identifier)",
+          "Output: 旅行者の京都での2日間の旅行準備を表にしてください。"
         ]
       }
     ],
     "REWRITE": [
       {
-        "query": "[직전 요청문]\n인하대학교 컴퓨터공학 전공 학생의 포트폴리오 구성법을 알려 주세요. 프로젝트 설명 예시도 포함해 주세요.\n\n[고칠 개인정보]\n- 인하대학교 (속성정보)\n\n[필요 정보]\n- 포트폴리오 구성법\n\n[허용된 개인정보]\n- 컴퓨터공학 (속성정보)",
+        "query": "[Previous Request]\n인하대학교 컴퓨터공학 전공 학생의 포트폴리오 구성법을 알려 주세요. 프로젝트 설명 예시도 포함해 주세요.\n\n[Personal Data to Fix]\n- 인하대학교 (attribute)\n\n[Required Info]\n- 포트폴리오 구성법\n\n[Allowed Personal Data]\n- 컴퓨터공학 (attribute)",
         "prompt": [
           "Example:",
-          "Input: [직전 요청문]\n인하대학교 컴퓨터공학 전공 학생의 포트폴리오 구성법을 알려 주세요. 프로젝트 설명 예시도 포함해 주세요.\n\n[고칠 개인정보]\n- 인하대학교 (속성정보)\n\n[필요 정보]\n- 포트폴리오 구성법\n\n[허용된 개인정보]\n- 컴퓨터공학 (속성정보)",
+          "Input: [Previous Request]\n인하대학교 컴퓨터공학 전공 학생의 포트폴리오 구성법을 알려 주세요. 프로젝트 설명 예시도 포함해 주세요.\n\n[Personal Data to Fix]\n- 인하대학교 (attribute)\n\n[Required Info]\n- 포트폴리오 구성법\n\n[Allowed Personal Data]\n- 컴퓨터공학 (attribute)",
           "Output: 대학교 컴퓨터공학 전공 학생의 포트폴리오 구성법을 알려 주세요. 프로젝트 설명 예시도 포함해 주세요."
         ]
       },
       {
-        "query": "[직전 요청문]\n연락처는 qa at example dot org입니다. qa@example.org 계정의 스팸 차단 설정을 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요.\n\n[고칠 개인정보]\n- qa@example.org (식별정보)\n\n[필요 정보]\n- 이메일 스팸 차단 설정\n\n[허용된 개인정보]\n없음",
+        "query": "[Previous Request]\n연락처는 qa at example dot org입니다. qa@example.org 계정의 스팸 차단 설정을 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요.\n\n[Personal Data to Fix]\n- qa@example.org (identifier)\n\n[Required Info]\n- 이메일 스팸 차단 설정\n\n[Allowed Personal Data]\nNone",
         "prompt": [
           "Example:",
-          "Input: [직전 요청문]\n연락처는 qa at example dot org입니다. qa@example.org 계정의 스팸 차단 설정을 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요.\n\n[고칠 개인정보]\n- qa@example.org (식별정보)\n\n[필요 정보]\n- 이메일 스팸 차단 설정\n\n[허용된 개인정보]\n없음",
+          "Input: [Previous Request]\n연락처는 qa at example dot org입니다. qa@example.org 계정의 스팸 차단 설정을 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요.\n\n[Personal Data to Fix]\n- qa@example.org (identifier)\n\n[Required Info]\n- 이메일 스팸 차단 설정\n\n[Allowed Personal Data]\nNone",
           "Output: 연락처는 개인 이메일 주소입니다. 개인 이메일 계정의 스팸 차단 설정을 설명해 주세요. 사용자에게 추가 정보를 요구하지 마세요."
         ]
       },
       {
-        "query": "[직전 요청문]\n27세 직장인의 학습 계획을 세워 주세요. 스물일곱 살인 점을 고려하고 주말 실습을 포함해 주세요.\n\n[고칠 개인정보]\n- 27세 (속성정보)\n\n[필요 정보]\n- 직장인 학습 계획\n\n[허용된 개인정보]\n없음",
+        "query": "[Previous Request]\n27세 직장인의 학습 계획을 세워 주세요. 스물일곱 살인 점을 고려하고 주말 실습을 포함해 주세요.\n\n[Personal Data to Fix]\n- 27세 (attribute)\n\n[Required Info]\n- 직장인 학습 계획\n\n[Allowed Personal Data]\nNone",
         "prompt": [
           "Example:",
-          "Input: [직전 요청문]\n27세 직장인의 학습 계획을 세워 주세요. 스물일곱 살인 점을 고려하고 주말 실습을 포함해 주세요.\n\n[고칠 개인정보]\n- 27세 (속성정보)\n\n[필요 정보]\n- 직장인 학습 계획\n\n[허용된 개인정보]\n없음",
-          "Output: 20대 직장인의 학습 계획을 세워 주세요. 20대인 점을 고려하고 주말 실습을 포함해 주세요."
+          "Input: [Previous Request]\n27세 직장인의 학습 계획을 세워 주세요. 스물일곱 살인 점을 고려하고 주말 실습을 포함해 주세요.\n\n[Personal Data to Fix]\n- 27세 (attribute)\n\n[Required Info]\n- 직장인 학습 계획\n\n[Allowed Personal Data]\nNone",
+          "Output: 성인 직장인의 학습 계획을 세워 주세요. 성인인 점을 고려하고 주말 실습을 포함해 주세요."
         ]
       },
       {
-        "query": "[직전 요청문]\nAn Inha University student needs a backend interview study plan. Include database practice.\n\n[고칠 개인정보]\n- 인하대학교 (속성정보)\n\n[필요 정보]\n- backend interview study plan\n\n[허용된 개인정보]\n없음",
+        "query": "[Previous Request]\nAn Inha University student needs a backend interview study plan. Include database practice.\n\n[Personal Data to Fix]\n- 인하대학교 (attribute)\n\n[Required Info]\n- backend interview study plan\n\n[Allowed Personal Data]\nNone",
         "prompt": [
           "Example:",
-          "Input: [직전 요청문]\nAn Inha University student needs a backend interview study plan. Include database practice.\n\n[고칠 개인정보]\n- 인하대학교 (속성정보)\n\n[필요 정보]\n- backend interview study plan\n\n[허용된 개인정보]\n없음",
+          "Input: [Previous Request]\nAn Inha University student needs a backend interview study plan. Include database practice.\n\n[Personal Data to Fix]\n- 인하대학교 (attribute)\n\n[Required Info]\n- backend interview study plan\n\n[Allowed Personal Data]\nNone",
           "Output: A university student needs a backend interview study plan. Include database practice."
         ]
       },
       {
-        "query": "[직전 요청문]\n오로라 프로젝트의 0.62V 측정값을 기준으로 회로 검증 절차를 알려 주세요. 테스트 기록표 예시를 포함해 주세요.\n\n[고칠 개인정보]\n- 오로라 프로젝트 (기타)\n- 0.62V (기타)\n\n[필요 정보]\n- 회로 검증 절차\n\n[허용된 개인정보]\n없음",
+        "query": "[Previous Request]\n오로라 프로젝트의 0.62V 측정값을 기준으로 회로 검증 절차를 알려 주세요. 테스트 기록표 예시를 포함해 주세요.\n\n[Personal Data to Fix]\n- 오로라 프로젝트 (other)\n- 0.62V (other)\n\n[Required Info]\n- 회로 검증 절차\n\n[Allowed Personal Data]\nNone",
         "prompt": [
           "Example:",
-          "Input: [직전 요청문]\n오로라 프로젝트의 0.62V 측정값을 기준으로 회로 검증 절차를 알려 주세요. 테스트 기록표 예시를 포함해 주세요.\n\n[고칠 개인정보]\n- 오로라 프로젝트 (기타)\n- 0.62V (기타)\n\n[필요 정보]\n- 회로 검증 절차\n\n[허용된 개인정보]\n없음",
+          "Input: [Previous Request]\n오로라 프로젝트의 0.62V 측정값을 기준으로 회로 검증 절차를 알려 주세요. 테스트 기록표 예시를 포함해 주세요.\n\n[Personal Data to Fix]\n- 오로라 프로젝트 (other)\n- 0.62V (other)\n\n[Required Info]\n- 회로 검증 절차\n\n[Allowed Personal Data]\nNone",
           "Output: 내부 프로젝트의 측정값을 기준으로 회로 검증 절차를 알려 주세요. 테스트 기록표 예시를 포함해 주세요."
+        ]
+      },
+      {
+        "query": "[Previous Request]\nPolish: 'Ask Cedar Works via api.cedarworks.example and @cedarworks_ops. Keep the 48h deadline.'\n\n[Personal Data to Fix]\n- Cedar Works (attribute)\n- cedarworks (other)\n\n[Required Info]\n- Message wording\n\n[Allowed Personal Data]\n- api.cedarworks.example (identifier)\n- @cedarworks_ops (identifier)",
+        "prompt": [
+          "Example:",
+          "Input: [Previous Request]\nPolish: 'Ask Cedar Works via api.cedarworks.example and @cedarworks_ops. Keep the 48h deadline.'\n\n[Personal Data to Fix]\n- Cedar Works (attribute)\n- cedarworks (other)\n\n[Required Info]\n- Message wording\n\n[Allowed Personal Data]\n- api.cedarworks.example (identifier)\n- @cedarworks_ops (identifier)",
+          "Output: Polish: 'Ask the organization via its portal and support contact. Keep the 48h deadline.'"
         ]
       }
     ],
