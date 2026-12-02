@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
+from app.config import DEFAULT_DYNAMIC_TOP_N
 from app.models.consent_results import (
     ConsentDecision,
     ConsentMessage,
@@ -25,10 +26,11 @@ from app.models.errors import (
     log_diagnostic,
     model_failure,
 )
-from app.models.llm_results import ConsentText
+from app.models.llm_results import ConsentText, ParsedRequestResult
 from app.privacy.pd_detector import CATEGORY_LABEL, PDTable
 
 if TYPE_CHECKING:
+    from app.data.dynamic_prompt_chooser import DynamicPromptChooser
     from app.models.schemas import ConsentRequest
     from app.runtime.local_llm_runner import LocalLLMRunner
 
@@ -95,11 +97,15 @@ class ConsentManager:
         self,
         chat_manager: _ConsentStore,
         local_llm_runner: LocalLLMRunner,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
         *,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
         emit: EmitFn = _no_emit,
     ) -> None:
         self._store = chat_manager
         self._runner = local_llm_runner
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
         self._emit = emit
         self._lock = asyncio.Lock()
         self._pending: dict[RunId, _Pending] = {}
@@ -136,7 +142,7 @@ class ConsentManager:
             risk="허용한 개인정보가 외부 모델에 전송됩니다. 이번 실행에만 허용됩니다.",
         )
         try:
-            parsed, ok, *_, reason = self._runner.request(
+            parsed, ok, *_, reason = self._request(
                 run_id,
                 json.dumps(
                     {
@@ -146,8 +152,6 @@ class ConsentManager:
                     ensure_ascii=False,
                 ),
                 PromptIdx.CONSENT,
-                None,
-                use_context=False,
             )
             if (
                 ok
@@ -174,6 +178,21 @@ class ConsentManager:
                 error=error,
             )
         return ConsentMessage(run_id=run_id, items=items, **text.model_dump())
+
+    def _request(
+        self, run_id: RunId, input_: str, prompt_idx: PromptIdx
+    ) -> ParsedRequestResult:
+        """현재 동의 입력으로 예시를 고르고 이전 대화 없이 로컬 모델을 호출한다."""
+        options: dict[str, str] = {}
+        if self._chooser is not None:
+            options["system_prompt"], options["prompt_version"] = (
+                self._chooser.build_prompt(
+                    prompt_idx, input_, self._dynamic_top_n, run_id=run_id
+                )
+            )
+        return self._runner.request(
+            run_id, input_, prompt_idx, None, use_context=False, **options
+        )
 
     async def _io(self, func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
         return await asyncio.to_thread(func, *args, **kwargs)
@@ -332,7 +351,7 @@ class ConsentManager:
         if quick is not None:
             return {item.pd_id: quick for item in items}, False
         parsed, ok, *_, reason = await asyncio.to_thread(
-            self._runner.request,
+            self._request,
             run_id,
             json.dumps(
                 {
@@ -342,8 +361,6 @@ class ConsentManager:
                 ensure_ascii=False,
             ),
             PromptIdx.INTERPRET_CONSENT,
-            None,
-            use_context=False,
         )
         if reason == "unavailable":
             return None, True
