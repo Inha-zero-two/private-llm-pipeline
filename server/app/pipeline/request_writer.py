@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
-from app.privacy.pd_detector import CATEGORY_LABEL, PDItem
+from app.privacy.pd_detector import LLM_CATEGORY_LABEL, PDItem
 from app.runtime.context_manager import COMPACTION_LIMIT
 
 if TYPE_CHECKING:
@@ -17,7 +17,14 @@ if TYPE_CHECKING:
 INPUT_TOKEN_LIMIT = COMPACTION_LIMIT
 
 # 모델이 요청문 앞뒤에 붙이는 머리말. 첫 줄이 이 중 하나로 시작하면 떼어 냄
-_LABELS = ("요청문:", "수정한 요청문:", "수정된 요청문:", "Request:")
+_LABELS = (
+    "요청문:",
+    "수정한 요청문:",
+    "수정된 요청문:",
+    "Request:",
+    "Revised request:",
+    "Fixed request:",
+)
 # 요청문을 감싸는 따옴표 쌍
 _QUOTES = (('"', '"'), ("'", "'"), ("“", "”"), ("「", "」"))
 
@@ -57,11 +64,11 @@ class RequestWriter:
 
         # 2. 질문, 필요 정보, 메모, 개인정보 허용 상태를 모델 입력 하나로 합치기
         write_input = (
-            f"[질문]\n{question.strip()}\n\n"
-            f"[필요 정보]\n{need_text}\n\n"
-            f"[메모]\n{memo.strip() or '없음'}\n\n"
-            f"[허용된 개인정보]\n{_pd_lines(items, allowed=True)}\n\n"
-            f"[금지된 개인정보]\n{_pd_lines(items, allowed=False)}"
+            f"[Question]\n{question.strip()}\n\n"
+            f"[Required Info]\n{need_text}\n\n"
+            f"[Memo]\n{memo.strip() or 'None'}\n\n"
+            f"[Allowed Personal Data]\n{_pd_lines(items, allowed=True)}\n\n"
+            f"[Forbidden Personal Data]\n{_pd_lines(items, allowed=False)}"
         )
 
         # 3. 로컬 모델로 요청문 생성
@@ -100,10 +107,10 @@ class RequestWriter:
             raise PipelineError(ErrorCode.STATE_CONSISTENCY_ERROR, ErrorStage.REWRITE)
 
         rewrite_input = (
-            f"[직전 요청문]\n{previous_request.strip()}\n\n"
-            f"[고칠 개인정보]\n{_pd_lines(hit_items, allowed=False)}\n\n"
-            f"[필요 정보]\n{need_text}\n\n"
-            f"[허용된 개인정보]\n{_pd_lines(items, allowed=True)}"
+            f"[Previous Request]\n{previous_request.strip()}\n\n"
+            f"[Personal Data to Fix]\n{_pd_lines(hit_items, allowed=False)}\n\n"
+            f"[Required Info]\n{need_text}\n\n"
+            f"[Allowed Personal Data]\n{_pd_lines(items, allowed=True)}"
         )
 
         # 3. 로컬 모델로 요청문 재작성
@@ -172,13 +179,13 @@ def _need_text(need: list[str]) -> str:
 
 
 def _pd_lines(items: list[PDItem], *, allowed: bool) -> str:
-    """허용 또는 금지 항목만 골라 '- 원문 (종류)' 줄로 변환. 없으면 '없음'."""
+    """허용 또는 금지 항목만 골라 '- 원문 (종류)' 줄로 변환. 없으면 'None'."""
     lines = [
-        f"- {item.text} ({CATEGORY_LABEL.get(item.category, '개인정보')})"
+        f"- {item.text} ({LLM_CATEGORY_LABEL.get(item.category, 'personal_data')})"
         for item in items
         if item.allowed is allowed
     ]
-    return "\n".join(lines) if lines else "없음"
+    return "\n".join(lines) if lines else "None"
 
 
 def _clean(output: str) -> str | None:

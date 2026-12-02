@@ -129,11 +129,11 @@ class Planner:
 
         # 3. 필요 정보에 0부터 번호를 붙이고 질문·필요 정보·메모·개인정보를 입력 하나로 합치기
         need_list = list(needs or [])
-        need_text = "\n".join(f"{i}. {n}" for i, n in enumerate(need_list)) or "없음"
-        pd_text = "\n".join(pd_lines) if pd_lines else "없음"
+        need_text = "\n".join(f"{i}. {n}" for i, n in enumerate(need_list)) or "None"
+        pd_text = "\n".join(pd_lines) if pd_lines else "None"
         judge_input = (
-            f"[질문]\n{question}\n\n[필요 정보]\n{need_text}\n\n"
-            f"[메모]\n{memo}\n\n[개인정보]\n{pd_text}"
+            f"[Question]\n{question}\n\n[Required Info]\n{need_text}\n\n"
+            f"[Memo]\n{memo}\n\n[Personal Data]\n{pd_text}"
         )
 
         # 4. 직접 전달한 결과가 없으면 공유 실행기로 판단 요청.
