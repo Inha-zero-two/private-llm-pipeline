@@ -118,6 +118,8 @@ uv run pytest -q tests ../tests/server
 
 2026-12-02 검증 결과: 서버·공용 테스트 667개와 Llama 어댑터 테스트 93개가 통과했다. 서버와 어댑터의 Ruff·포맷 검사도 통과했다. Windows에서 어댑터 TLS 테스트를 실행할 때는 임시 인증서 생성용 OpenSSL 실행 파일이 PATH에 있어야 한다.
 
+CONSENT·MATCH_RULES·MEMO_SUMMARY·CONTEXT_SUMMARY에서 실제 생성 모델로 동적 예시 추가 효과를 비교하는 절차는 [고정·동적 프롬프트 A/B 평가](prompt-ab.md)에 정리한다. 기본 프롬프트의 고정 예시 수는 단계마다 다르므로, 모든 단계에 이미 고정 예시가 있다는 전제로 해석하지 않는다.
+
 ## 다른 모듈로 확장하기
 
 1. [dynamic_prompts.json](../server/app/prompts/dynamic_prompts.json)의 `candidates` 아래에 대상 단계 키(예: `"DETECT"`, `"JUDGE"`)와 `{query, prompt}` 목록을 추가한다.
