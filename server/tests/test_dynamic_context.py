@@ -5,9 +5,18 @@ from unittest.mock import Mock
 import pytest
 
 from app.data.dynamic_prompt_chooser import DynamicPromptChooser
+from app.data.prompt_manager import PromptManager
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, PipelineError
 from app.runtime.context_manager import ContextManager
+
+
+def test_registered_context_base_is_exactly_the_pr75_inline_prompt() -> None:
+    runner = Mock(chat_manager=None)
+    runner.get_input_limit.return_value = 30_000
+    manager = ContextManager(runner, 1)
+    template = PromptManager().get_prompt(PromptIdx.CONTEXT_SUMMARY)
+    assert template.replace("{target_tokens}", "5000") == manager._system_prompt
 
 
 def test_context_summary_uses_history_examples_and_requested_token_target(
