@@ -1,0 +1,17 @@
+{
+  "normalization": "UTF-8/LF",
+  "files": {
+    "added-examples.json": "1e062c501df821bc1200fc80ca154ddff7390f5d355269e8376f7ece91c63929",
+    "comparison.json": "477aa7a6e92ee08ed273f9fd6f1c3e81a5ead4d02fa67d390f1f6e44a2d7b1ba",
+    "per-row-comparison.jsonl": "7f005541603a7a08adba89ca5e88ed82e9b0a3b81f2682a82cd52276cc84a37e",
+    "PLAN.md": "6b9e999aff0a3e2d2128f6d78932701ab4aa21494f952f7299d3aae18305dd41",
+    "README.md": "f24b4d44a283fa43eb8500a8bab4acb9c87237e8eb092374c6f23d0512016e50",
+    "sessions.jsonl": "c9059aa88dde2c6b5c208e079a2b10ffba4d6d68e242957d630b7091c2947e5c",
+    "skipped-infrastructure.jsonl": "c900cf8288e22fad746750d183f3158ed55fc7d737bd3d32521db57f7b7bfd9c",
+    "spot-checks.json": "74e7e033243aa1e1594c25e7a49f627f1cf6c1c069ebbd678bb8445d4fbdde42",
+    "summary-after-source.json": "8406129694e79eea71a7ffd6a373e5625f0ae1816345ca213dcb5ab53042aecf",
+    "summary-after.json": "95f0f0e652abcf7734fe46aebba3e7bece67c4c4d2fedae34574d9963c182c53",
+    "summary-before-source.json": "99e7367db48d9a42b67963ffacefefe002b62c78a6c6e1129ae5ed83dca09b58",
+    "summary-before.json": "77e270cc898636571937de14605b15a7077b9025a940f6aff391bcf76f642896"
+  }
+}

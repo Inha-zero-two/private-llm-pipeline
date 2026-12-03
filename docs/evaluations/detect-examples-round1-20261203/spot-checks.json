@@ -1,0 +1,25 @@
+{
+  "scope": "Limited Codex inspection of five illustrative pairs; not independent or complete human review. PUPA provides no category truth.",
+  "observations": [
+    {
+      "row": 12,
+      "observation": "추가 인물 예시 10이 1순위로 선택되고 이전 빈 결과에서 전체 인물명을 찾았다. PUPA 정답은 부분 이름이어서 엄격 일치는 그대로이고 포함 재현율은 개선됐다."
+    },
+    {
+      "row": 34,
+      "observation": "추가 도메인 예시 11이 1순위로 선택되어 이전에 놓친 도메인 문자열을 찾았다. 다만 분류 번호는 2로 반환해 기본 지시문의 bare domain 분류 0 규칙과 다르다. 이 오류는 PUPA의 문자열 지표로 채점되지 않는다."
+    },
+    {
+      "row": 24,
+      "observation": "일반 채용 역량을 포함한 정답 밖 검출이 40개에서 3개로 줄었지만 이전에 찾았던 정답 지역명은 놓쳤다. 개별 회귀가 없어진 것은 아니다."
+    },
+    {
+      "row": 40,
+      "observation": "짧은 영문 회사 정보 요청에서 이전 빈 결과가 실제 회사명 검출로 바뀌었다."
+    },
+    {
+      "row": 4,
+      "observation": "영화 감상 요청에 포함된 작가 이름은 여전히 빈 결과다. 새 인물 예시 10이 검색되지 않아 과업 표현별 예시 범위에 빈틈이 남았다."
+    }
+  ]
+}

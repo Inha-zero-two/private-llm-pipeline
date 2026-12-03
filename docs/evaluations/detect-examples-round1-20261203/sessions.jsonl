@@ -1,0 +1,5 @@
+{"created_at": "2026-12-03T09:50:26.082200+00:00", "start_row": 1, "last_completed_row": 80, "max_new_samples": 80, "warmup_s": 28.656, "models": ["gemma4-e4b-qat"], "complete": false}
+{"created_at": "2026-12-03T09:55:10.099553+00:00", "start_row": 81, "last_completed_row": 160, "max_new_samples": 80, "warmup_s": 12.343, "models": ["gemma4-e4b-qat"], "complete": false}
+{"created_at": "2026-12-03T09:58:45.205215+00:00", "start_row": 161, "last_completed_row": 217, "max_new_samples": 57, "warmup_s": 14.828, "models": ["gemma4-e4b-qat"], "complete": false}
+{"created_at": "2026-12-03T10:02:14.244759+00:00", "start_row": 218, "last_completed_row": 218, "max_new_samples": 20, "warmup_s": 13.188, "models": ["gemma4-e4b-qat"], "complete": false}
+{"created_at": "2026-12-03T10:05:17.463946+00:00", "start_row": 219, "last_completed_row": 237, "max_new_samples": 19, "warmup_s": 32.172, "models": ["gemma4-e4b-qat"], "complete": true}
