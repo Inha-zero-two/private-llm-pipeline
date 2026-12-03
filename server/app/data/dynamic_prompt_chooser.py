@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel
 
 from app.config import EMBEDDING_GEMMA2_REPO
+from app.data.prompt_retrieval import retrieval_text
 from app.models.enums import PromptIdx
 
 if TYPE_CHECKING:
@@ -201,17 +202,20 @@ class DynamicPromptChooser:
             return base_prompt, base_version
 
         queries = [item.query for item in stage_candidates]
+        search_target = retrieval_text(stage, target)
         started = monotonic()
         fallback = False
         selected_indices: list[int] = []
         scores: list[float] = []
 
         try:
-            selected_queries = self.select_similar(target, queries, top_n)
+            selected_queries = self.select_similar(search_target, queries, top_n)
             selected_indices = _match_selected_indices(queries, selected_queries)
             if not selected_indices:
                 raise RuntimeError("유사 후보를 찾지 못했습니다")
-            scores = self._lookup_scores(target, [queries[i] for i in selected_indices])
+            scores = self._lookup_scores(
+                search_target, [queries[i] for i in selected_indices]
+            )
         except Exception as exc:
             log.warning(
                 "[DynamicPromptChooser] 동적 선택 실패(%s), 기본 후보로 폴백: %s",
