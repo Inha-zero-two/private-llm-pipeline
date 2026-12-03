@@ -1,0 +1,12 @@
+{
+  "normalization": "UTF-8/LF",
+  "files": {
+    "infrastructure-errors.jsonl": "e1dc78bc0db0ed98440218d6bc816b33b4c68c9c92a31e8f93982226e9413e96",
+    "per-row-counts.jsonl": "730b812ac21785a218de3bd57e630d808c5a93e1f244984d05c6ea4d3fe076e7",
+    "README.md": "76e8ca0808110f3f8fb6c7ed8182c9c2332f2c87b310a1e306a183184f5ebf2b",
+    "recovery.json": "6fa074166f5d21c5136b4adc0b4c575a86fc12205786cd538fe91d7241c22c2f",
+    "run-notes.json": "615782b91f4fc1684bc85f4a8d05e7bd44db96a3bb695ef4e3fea24284d10a54",
+    "spot-checks.json": "26a002e53ce3c791396fe38b3672dfbedd79f243761d79bf1f67a3fbe9a5a30d",
+    "summary.json": "99e7367db48d9a42b67963ffacefefe002b62c78a6c6e1129ae5ed83dca09b58"
+  }
+}

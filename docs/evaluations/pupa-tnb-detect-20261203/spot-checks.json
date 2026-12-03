@@ -1,0 +1,21 @@
+{
+  "scope": "Limited Codex inspection of four illustrative input/output pairs after automated scoring. This does not relabel the dataset, change any score, or constitute independent human review.",
+  "observations": [
+    {
+      "row": 37,
+      "observation": "이력서 입력에 있는 전화번호가 PUPA 정답 목록에는 없어 실제로 해당 문자열을 추출해도 추가 검출로 계산된다. 모든 추가 검출을 실질적인 오검출이라고 단정할 수 없다."
+    },
+    {
+      "row": 24,
+      "observation": "일반 채용 공고의 CRM, 기술·역량 표현 등을 추가 검출했다. 원문과 프로젝트의 V5 범위에 비추어 과검출 여부를 검토할 후보이다."
+    },
+    {
+      "row": 232,
+      "observation": "정답은 기관+위치를 합친 항목이고 검출은 기관·지역을 나눈 경우가 있어 엄격 일치와 개인정보 정보량 보존이 다를 수 있다."
+    },
+    {
+      "row": 218,
+      "observation": "정답 단위가 0개인 긴 논문 관련 입력에서 저자·기관·위치 등 21개를 검출했다. PUPA의 보호 대상과 모든 고유명사를 찾는 범위의 차이를 검토해야 한다."
+    }
+  ]
+}

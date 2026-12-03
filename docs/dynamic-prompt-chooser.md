@@ -131,6 +131,8 @@ V5가 추가한 서버 메모 테스트와 기존 공용 메모 테스트의 파
 
 CONSENT·MATCH_RULES·MEMO_SUMMARY·CONTEXT_SUMMARY에서 실제 생성 모델로 동적 예시 추가 효과를 비교하는 절차는 [고정·동적 프롬프트 A/B 평가](prompt-ab.md)에 정리한다. 기본 프롬프트의 고정 예시 수는 단계마다 다르므로, 모든 단계에 이미 고정 예시가 있다는 전제로 해석하지 않는다.
 
+DETECT의 예시 추가 전 기준선은 [PUPA TNB 평가 도구](pupa-detect-baseline.md)로 별도 측정했다. 기존 예시 10개 중 실제 상위 3개 선택과 Runner 재시도 경로를 사용해 237개 입력을 스킵 없이 완료했다. [결과·정답 표기 및 범위 차이](evaluations/pupa-tnb-detect-20261203/README.md)를 함께 확인한다. 평가 도구 추가 후 서버 테스트는 718개가 통과했다. 이번 측정에서 DETECT 지시문과 후보 데이터는 변경하지 않았다.
+
 ## 다른 모듈로 확장하기
 
 1. [dynamic_prompts.json](../server/app/prompts/dynamic_prompts.json)의 `candidates` 아래에 대상 단계 키(예: `"DETECT"`, `"JUDGE"`)와 `{query, prompt}` 목록을 추가한다.

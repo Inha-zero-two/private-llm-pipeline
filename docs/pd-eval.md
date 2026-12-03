@@ -1,5 +1,7 @@
 # 개인정보 검출 평가
 
+PUPA TNB CSV로 **동적 예시가 포함된 현재 DETECT 경로**를 측정하려면 [PUPA 기준 평가](pupa-detect-baseline.md)의 `qa.pupa_detect`를 사용한다. 아래 기존 JSONL 도구는 동적 선택기를 주입하지 않고 Runner를 직접 호출하므로 동적 예시 튜닝의 기준선으로 사용하지 않는다. 두 도구의 채점 규칙도 서로 다르다.
+
 정답이 달린 문장 데이터셋을 PDDetector에 하나씩 넣어 **검출이 맞는지**와 **많이 돌려도 안정적인지**를
 잽니다. 파이프라인 전체는 돌리지 않고, 실제 검출 경로(LocalLLMRunner의 DETECT 요청 → PDDetector
 검사)만 씁니다.

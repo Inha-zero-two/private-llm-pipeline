@@ -1,0 +1,10 @@
+{
+  "source": "pupa-tnb-detect-baseline-20261203",
+  "source_results_sha256": "fd3b99d55a98eeb71e145830495d8a4f153d8f910ddc2f264e8b1cc190181e7e",
+  "reused_rows": 217,
+  "pending_rows": 20,
+  "first_pending_row": 218,
+  "infrastructure_failure": "ONNX memory allocation failed for a 940771584-byte buffer during target embedding.",
+  "retry_policy": "The trailing embedding-failed row has no generation attempts. Retain that failure separately, reuse all 217 completed responses, and resume only absent model responses with the unchanged evaluator and settings. No completed model-quality failure is retried.",
+  "script_sha256": "25016149bbe20c71ad3b550c102b226b8a32f5b1072da7b4331aba0c3c48ac84"
+}

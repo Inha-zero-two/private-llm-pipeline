@@ -1,0 +1,36 @@
+{
+  "dataset_source": "https://huggingface.co/datasets/Columbia-NLP/PUPA",
+  "dataset_sha256": "237985b507c05f796a5011c80e312c8262b94529d23293988d5abd31fdbbb47a",
+  "local_results_sha256": "a57a22bc7fc73f601bd0397dd32feb2dd5eed764f80174d013006ed1096e8fc3",
+  "scored_rows": 237,
+  "original_gold_units": 663,
+  "unique_gold_units_per_row_total": 644,
+  "runner_attempts_logged": 238,
+  "runner_attempt_failure_reasons": {
+    "no_failure_logged": 237,
+    "length": 1
+  },
+  "selection_elapsed_s_total": 211.465,
+  "selected_candidate_counts": {
+    "0": 148,
+    "1": 47,
+    "2": 102,
+    "3": 14,
+    "4": 69,
+    "5": 46,
+    "6": 113,
+    "7": 58,
+    "8": 78,
+    "9": 36
+  },
+  "selection_fallbacks": 0,
+  "primary_counts_independently_reconciled": {
+    "gold": 644,
+    "predicted": 1403,
+    "tp": 372,
+    "fn": 272,
+    "fp": 1031
+  },
+  "meaning_review": "Automated comparison to the supplied PUPA units. No claim of complete independent human review, official paper metric reproduction, or end-to-end privacy protection.",
+  "local_evidence": "Full source snapshots, entity strings, missed units and raw generation outputs remain in server/qa/results/pupa-tnb-detect-baseline-resumed-20261203. This archive contains aggregate and row-count evidence."
+}
