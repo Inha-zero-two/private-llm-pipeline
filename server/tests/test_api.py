@@ -645,7 +645,9 @@ def test_privacy_setting_is_parsed_saved_and_applied(make_client: Any) -> None:
     assert model.calls.count("PARSE_RULES") == 2
     assert "MATCH_RULES" in model.calls
     assert "GUARD" in model.calls
-    assert model.detect_prompts == [PromptManager().get_prompt(PromptIdx.DETECT)]
+    [detect_prompt] = model.detect_prompts
+    assert detect_prompt.startswith(PromptManager().get_prompt(PromptIdx.DETECT))
+    assert "Additional protected targets" not in detect_prompt
 
 
 def test_custom_rule_reaches_consent_and_survives_restart(make_client: Any) -> None:
