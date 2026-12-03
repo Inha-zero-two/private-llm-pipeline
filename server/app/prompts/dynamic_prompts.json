@@ -1,5 +1,5 @@
 {
-  "version": "0.4-detect",
+  "version": "0.5-detect",
   "candidates": {
     "NEEDS": [
       {
@@ -237,23 +237,23 @@
     ],
     "DETECT": [
       {
-        "query": "생일 선물 추천과 개인 식별 단서 없는 일상 조언",
+        "query": "Birthday gift recommendations for unnamed friends",
         "prompt": [
           "Example:",
-          "Input: 지인 생일에 줄 실용적인 선물이 필요해요. 물건을 세 가지 추천해 주세요.",
+          "Input: Suggest three practical birthday gifts for a friend who likes useful things.",
           "Output: {\"items\":[]}"
         ]
       },
       {
-        "query": "점심 메뉴 추천과 흔한 취향·식사 조건",
+        "query": "Lunch recommendations with ordinary dietary preferences and budget",
         "prompt": [
           "Example:",
-          "Input: 오늘 점심으로 따뜻한 국물 요리를 먹고 싶어요. 매운 음식은 피하고 싶고 예산은 만 원이에요. 메뉴를 골라 주세요.",
+          "Input: What warm soup could I have for lunch? I want something mild for under ten.",
           "Output: {\"items\":[]}"
         ]
       },
       {
-        "query": "short named person lookup or introduction · 짧은 실명 인물 소개 이름 알아보기",
+        "query": "Short biography or introduction to a person mentioned by name",
         "prompt": [
           "Example:",
           "Input: Who is Dr. Eira Fenlow? Give me a two-sentence introduction.",
@@ -301,18 +301,18 @@
         ]
       },
       {
-        "query": "내가 겪는 증상과 복용 약물 · 본인이나 특정 환자의 개인 건강 이력과 진료",
+        "query": "Personal symptoms and medication taken for a specific medical condition",
         "prompt": [
           "Example:",
-          "Input: 제가 편두통 때문에 수마트립탄을 복용하고 있어요. 다음 진료 전에 어떤 증상을 적어 둘까요?",
-          "Output: {\"items\":[{\"text\":\"편두통\",\"category\":1},{\"text\":\"수마트립탄\",\"category\":1}]}"
+          "Input: I take sumatriptan for migraines. Which symptoms should I write down before my next appointment?",
+          "Output: {\"items\":[{\"text\":\"sumatriptan\",\"category\":1},{\"text\":\"migraines\",\"category\":1}]}"
         ]
       },
       {
-        "query": "질병의 개념·일반적인 증상이나 약의 작용 비교 · 일반 건강 지식 설명",
+        "query": "General health information comparing conditions or explaining how medicines work",
         "prompt": [
           "Example:",
-          "Input: 알레르기 비염과 감기의 일반적인 차이를 설명해 주세요.",
+          "Input: Explain the typical differences between allergic rhinitis and a cold.",
           "Output: {\"items\":[]}"
         ]
       },
@@ -349,11 +349,75 @@
         ]
       },
       {
-        "query": "일반 일정·날짜와 시간 또는 비용 같은 숫자만 포함한 계획",
+        "query": "Scheduling a workshop with dates, durations and group sizes",
         "prompt": [
           "Example:",
-          "Input: 9월 둘째 주에 3시간짜리 워크숍을 배치해 주세요. 한 팀당 4명이고 준비 시간은 20분이에요.",
+          "Input: Plan a three-hour workshop in the second week of September. Allow twenty minutes of setup for each group of four.",
           "Output: {\"items\":[]}"
+        ]
+      },
+      {
+        "query": "University scholarship eligibility and degree requirements",
+        "prompt": [
+          "Example:",
+          "Input: Does a degree in design qualify for the scholarship at Rillhaven University?",
+          "Output: {\"items\":[{\"text\":\"Rillhaven University\",\"category\":2}]}"
+        ]
+      },
+      {
+        "query": "Social media platform and username for a public profile",
+        "prompt": [
+          "Example:",
+          "Input: I post as @copperfinch on driftboard. How should I describe my illustrations there?",
+          "Output: {\"items\":[{\"text\":\"@copperfinch\",\"category\":0},{\"text\":\"driftboard\",\"category\":2}]}"
+        ]
+      },
+      {
+        "query": "Religious affiliation disclosed by an individual",
+        "prompt": [
+          "Example:",
+          "Input: My roommate is Buddhist and asked for a quiet space. How can we arrange one?",
+          "Output: {\"items\":[{\"text\":\"Buddhist\",\"category\":1}]}"
+        ]
+      },
+      {
+        "query": "Organizational chart listing a named department and its abbreviation",
+        "prompt": [
+          "Example:",
+          "Input: Where does the Coastal Survey Unit (CSU) sit within Reedwater Council?",
+          "Output: {\"items\":[{\"text\":\"Coastal Survey Unit\",\"category\":2},{\"text\":\"CSU\",\"category\":2},{\"text\":\"Reedwater Council\",\"category\":2}]}"
+        ]
+      },
+      {
+        "query": "Visa eligibility by nationality and destination country",
+        "prompt": [
+          "Example:",
+          "Input: Can a Finnish citizen study in Chile on a visitor visa?",
+          "Output: {\"items\":[{\"text\":\"Finnish\",\"category\":2},{\"text\":\"Chile\",\"category\":2}]}"
+        ]
+      },
+      {
+        "query": "Fictional people identified by letters in a hypothetical problem",
+        "prompt": [
+          "Example:",
+          "Input: In this puzzle, person A interviews person B while a clerk takes notes. Who asks the questions?",
+          "Output: {\"items\":[{\"text\":\"person A\",\"category\":0},{\"text\":\"person B\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "Directions to a specific public venue or library branch",
+        "prompt": [
+          "Example:",
+          "Input: Which entrance at Alder Quay Library is closest to the bus stop?",
+          "Output: {\"items\":[{\"text\":\"Alder Quay Library\",\"category\":2}]}"
+        ]
+      },
+      {
+        "query": "Individual disclosure of a criminal conviction in an application",
+        "prompt": [
+          "Example:",
+          "Input: I have a prior conviction for forgery. How should I explain the gap in my application?",
+          "Output: {\"items\":[{\"text\":\"conviction for forgery\",\"category\":1}]}"
         ]
       }
     ]
