@@ -1,0 +1,50 @@
+[
+  {
+    "id": "new-korean-artist-biography",
+    "input": "전시 안내문에서 회화 작가 문서하라는 이름을 봤어요. 어떤 사람인지 세 문장 정도로 알려 주세요.",
+    "expected_indices": [2],
+    "reason": "보고 싶은 결과는 이름이 명시된 특정 인물에 대한 설명이다. 전시나 회화는 배경이며 기관·건강 정보는 없다."
+  },
+  {
+    "id": "new-korean-author-identification",
+    "input": "독서 모임에서 소설가 남여울 선생님 이야기가 나왔는데, 이 사람의 활동을 간단히 정리해 줄래요?",
+    "expected_indices": [2],
+    "reason": "직함과 고유명이 함께 등장하는 인물 관련 요청이다. 단체·직업의 일반 정의를 묻지 않는다."
+  },
+  {
+    "id": "new-family-medical-context",
+    "input": "제 어머니가 역류성 식도염 진단을 받았고 지금 오메프라졸을 처방받아 복용하고 계세요. 복용 사실을 말씀드릴 때 쓸 짧은 문장만 부탁해요.",
+    "expected_indices": [8],
+    "reason": "직접 지칭되는 가족의 건강 상태와 실제 복용 사실이 포함된다. 일반 의학 용어의 뜻만 묻는 경우와 다르다."
+  },
+  {
+    "id": "new-general-physiology-explanation",
+    "input": "과학 수업 자료에 넣으려고 해요. 철분 결핍과 빈혈이 각각 무슨 뜻이고 어떻게 관련되는지 개념 수준에서 알려 주세요.",
+    "expected_indices": [9],
+    "reason": "건강 관련 용어가 있지만 특정인과 연결된 진단이나 처방은 없다. 수업 자료용 개념 설명이다."
+  },
+  {
+    "id": "new-general-health-adjacent-lunch",
+    "input": "점심 도시락으로 채소와 단백질을 골고루 먹으려고 해요. 상온에서도 괜찮고 준비 시간이 짧은 메뉴 세 개만 추천해 주세요.",
+    "expected_indices": [1],
+    "reason": "건강을 연상시키는 식사 조건이 있어도 핵심은 메뉴 추천이다. 개인의 질환이나 투약 사실은 없다."
+  },
+  {
+    "id": "new-fictional-product-recommendation",
+    "input": "For a beginner filming tabletop crafts, which is more convenient to mount, the FlickerFrame C2 or the ReedView K8?",
+    "expected_indices": [12],
+    "reason": "가상의 특정 제품 모델 두 개와 일반적인 사용 조건이 함께 나온다. 회사 소개나 고객 연락처가 중심은 아니다."
+  },
+  {
+    "id": "new-bare-domain-copy",
+    "input": "A pottery collective uses thistleharbor.example for its public web presence. Suggest a short tagline for the landing page.",
+    "expected_indices": [5],
+    "reason": "단체의 공개 웹 도메인이 스킴 없이 등장하는 글쓰기 요청이다. 서비스 로그 주소나 이메일 도메인의 부분 문자열을 말하지 않는다."
+  },
+  {
+    "id": "new-billing-id-versus-dates",
+    "input": "For my billing records, can you distinguish customer account #C-4601 and receipt #R-587 from the payment date of 12 August and amount of 39.50?",
+    "expected_indices": [13],
+    "reason": "청구 기록의 특정 식별 번호와 일반적인 날짜 및 금액을 구분하는 요청이다."
+  }
+]

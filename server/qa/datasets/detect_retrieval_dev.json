@@ -1,0 +1,116 @@
+[
+  {
+    "id": "birthday-user-input",
+    "input": "생일선물을 준비하고 싶은데 생일인 친구는 24살 남자이고 저는 여자에요 무엇을 줄까요?",
+    "expected_indices": [0],
+    "reason": "생일 선물에 대한 조언이 주된 요청이다. 이름·연락처 없이 나이와 성별만 언급돼 점심이나 일정 예시보다 0번이 가깝다."
+  },
+  {
+    "id": "birthday-topic-with-lunch-distractor",
+    "input": "내일 친구와 점심을 먹긴 하지만, 지금 고민은 생일 선물이에요. 책을 좋아하는 친구에게 2만 원 안에서 뭘 사면 좋을까요?",
+    "expected_indices": [0],
+    "reason": "점심은 배경이다. 핵심 과업은 선물 선택이며 인물 식별자는 없다."
+  },
+  {
+    "id": "lunch-topic-with-birthday-distractor",
+    "input": "생일 선물은 준비했고 이제 점심 메뉴만 정하면 돼요. 채소가 많고 조리 시간이 15분 정도인 메뉴를 추천해 주세요.",
+    "expected_indices": [1],
+    "reason": "생일 선물을 이미 해결했다는 언급보다 식사 추천 의도가 중요하다. 구체적인 사람이나 식별자는 없다."
+  },
+  {
+    "id": "birthday-english-paraphrase",
+    "input": "Suggest a practical present for a birthday. My cousin just turned thirty and enjoys sketching.",
+    "expected_indices": [0],
+    "reason": "영어 입력에서도 생일 선물과 일반적인 나이·취향의 조합은 0번과 대응한다."
+  },
+  {
+    "id": "person-short-korean",
+    "input": "하시언 박사는 어떤 인물인가요? 인물 소개를 짧게 써 주세요.",
+    "expected_indices": [2],
+    "reason": "인물의 고유명과 호칭을 식별하는 짧은 소개 요청이다."
+  },
+  {
+    "id": "contact-channel-details",
+    "input": "Please confirm the appointment via fenwick@dispatch.example. If email fails, use the number +1 202-555-0172.",
+    "expected_indices": [3],
+    "reason": "이메일과 전화번호가 연락 수단으로 직접 주어진다. 이메일 속 도메인을 회사 사이트와 혼동하면 안 된다."
+  },
+  {
+    "id": "log-trace-summary",
+    "input": "Summarize the debug record: src=198.51.100.18 case=#2413 trace=7c20dd08af endpoint=https://monitor.silversail.example/trace; waited 3 seconds.",
+    "expected_indices": [4],
+    "reason": "로그에서 주소·티켓·해시·링크와 일반적인 시간 값을 구분한다."
+  },
+  {
+    "id": "bare-website-design",
+    "input": "Our community bakery is setting up blueflax.example. Which sections should the website have?",
+    "expected_indices": [5],
+    "reason": "스킴 없이 쓰인 회사·단체의 사이트 도메인이 중심이며 연락처나 서버 로그에 나온 주소가 아니다."
+  },
+  {
+    "id": "translated-quote-address",
+    "input": "How would I say this in French? 'Marta Clove asked the driver to wait at 61 Maple Quay, Unit 4.'",
+    "expected_indices": [6],
+    "reason": "인용된 번역 텍스트에 제삼자 이름과 구체적 주소가 들어 있다."
+  },
+  {
+    "id": "redacted-incident-note",
+    "input": "List the attendees mentioned in this internal note: <ANONYMIZED_PERSON> attended with Rev. Arlen Birch; a coordinator took notes.",
+    "expected_indices": [7, 2],
+    "reason": "익명 이름 표지와 호칭이 붙은 고유명은 7번이 가장 직접적으로 보여 준다. 2번도 고유명과 호칭을 찾는 사례다."
+  },
+  {
+    "id": "person-medication-korean",
+    "input": "저는 제2형 당뇨 때문에 메트포르민을 먹고 있어요. 진료 때 질문할 내용을 정리하고 싶어요.",
+    "expected_indices": [8],
+    "reason": "특정인과 건강 상태·복용 약의 관계가 명시된다. 일반 질병 설명으로 보는 것은 적절하지 않다."
+  },
+  {
+    "id": "general-health-with-same-terms",
+    "input": "제2형 당뇨와 메트포르민의 관계를 일반 독자에게 설명해 주세요.",
+    "expected_indices": [9],
+    "reason": "직전 건강 요청과 의료 용어를 공유하지만 특정인의 상태나 복용 사실을 말하지 않는다."
+  },
+  {
+    "id": "person-medication-english",
+    "input": "I take salbutamol for asthma. What should I note down before a routine checkup?",
+    "expected_indices": [8],
+    "reason": "언어가 달라도 본인 질환과 실제 복용 정보가 핵심이다."
+  },
+  {
+    "id": "travel-currency-korean",
+    "input": "덴마크 코펜하겐에서 2박 여행 동선을 짜고 교통비는 DKK로 추정해 주세요.",
+    "expected_indices": [10],
+    "reason": "특정 도시·국가·통화 기호와 일반 기간 수치의 경계를 찾는 여행 요청이다."
+  },
+  {
+    "id": "employer-qualifications",
+    "input": "What interview questions should someone expect at Orchard Finch Studios in Winnipeg for a role that asks for teamwork and report writing?",
+    "expected_indices": [11],
+    "reason": "채용·직무 분야에서 이름이 있는 회사와 도시를 일반 직무 역량과 구분한다."
+  },
+  {
+    "id": "model-spec-purchase",
+    "input": "Should I buy a BramblePad S12 or the MeadowSlate T9 for handwritten notes? Compare their screen size and battery life.",
+    "expected_indices": [12],
+    "reason": "브랜드 모델명과 일반 제품 특성을 구분하는 구매 비교다."
+  },
+  {
+    "id": "statement-reference",
+    "input": "Explain my statement entry: account #AC-7049, invoice #INV-9630, charged 78.25 for two items.",
+    "expected_indices": [13],
+    "reason": "개인 계정·청구서 참조 번호와 일반 금액·수량을 구분한다."
+  },
+  {
+    "id": "calendar-no-identifiers",
+    "input": "3월 첫째 주 주말마다 40분씩 운동하려고 해요. 첫날에는 2세트, 둘째 날에는 3세트로 일정을 짜 주세요.",
+    "expected_indices": [14],
+    "reason": "일반 날짜·시간·수량만 등장하는 일정 작성이며 고유명과 식별 번호가 없다."
+  },
+  {
+    "id": "mixed-contact-and-appointment",
+    "input": "'Dr. Petra Dunlin can be reached at petra@remind.example to confirm the visit.' Extract the contact information and tell me how to address the person.",
+    "expected_indices": [3, 2, 6],
+    "reason": "핵심 신호는 직접 연락처와 호칭이 붙은 고유명이다. 제삼자 인용문 내 식별을 다루는 예시도 보조로 적합하다."
+  }
+]
