@@ -1,0 +1,8 @@
+{
+  "status": "interrupted_by_agent_due_to_host_memory_pressure",
+  "evidence": "Windows failed to start PowerShell: the paging file is too small (0x800705AF).",
+  "recorded_trials": 3,
+  "unrecorded_inflight_requests": "unknown",
+  "included_in_comparison": false,
+  "recovery": "User freed PC memory; each complete 48-trial version was then run in a separate new directory."
+}

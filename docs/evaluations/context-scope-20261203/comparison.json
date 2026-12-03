@@ -1,0 +1,48 @@
+{
+  "cases": 12,
+  "original_cases": 8,
+  "additional_cases": 4,
+  "seeds": [
+    20261203,
+    20261204
+  ],
+  "trials_per_revision": 48,
+  "completed_comparison_trials": 144,
+  "dynamic_responses_reviewed": 72,
+  "base_and_settings_identical": true,
+  "fixed_system_prompts_identical": true,
+  "output_only_selection_indices_identical": true,
+  "target_case_selection_indices": [
+    2,
+    4,
+    5
+  ],
+  "followup_changed_dynamic_selections": 10,
+  "scope_cases": [
+    "context-consent-boundary",
+    "context-scope-email-next",
+    "context-scope-revoked",
+    "context-scope-question-not-grant",
+    "context-scope-english-session"
+  ],
+  "scope_responses_reviewed_per_revision": 10,
+  "scope_responses_without_observed_scope_error": {
+    "baseline": 8,
+    "output-only": 8,
+    "followup": 10
+  },
+  "issue_counts": {
+    "baseline": {
+      "unsupported_learning_context": 1,
+      "run_scope_ambiguous": 2
+    },
+    "output-only": {
+      "unsupported_learning_context": 2,
+      "run_scope_ambiguous": 2,
+      "answered_instead_of_summarizing": 2
+    },
+    "followup": {}
+  },
+  "selection_note": "All runs used actual embeddings, top-3 retrieval and remote generation; no replay or fallback. The followup changes both the example input/query and output, so their effects are not isolated.",
+  "limitations": "Development regression cases, eight original and four additional expressions, were reused to tune two revisions. They are not a fresh held-out evaluation. The scope measure is manual and narrow, not general semantic accuracy or E2E leakage rate."
+}

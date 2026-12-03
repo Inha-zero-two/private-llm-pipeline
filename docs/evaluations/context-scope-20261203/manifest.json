@@ -1,0 +1,16 @@
+{
+  "normalization": "UTF-8/LF archives; runtime byte hashes refer to original local snapshots.",
+  "files": {
+    "baseline/results.jsonl": "c767f0fba37d119df4a108bf1d63dce339a03e6927107f820e91bf873f5fd94f",
+    "baseline/summary.json": "fb5e829a592abbb06e84a6bf214ee2ac9f55146555e449f3005407e17143e53c",
+    "candidate-variants.json": "b12469eff53febb8dc34d5541b2a798b8e32776b0e3e755470bc441e73c74c62",
+    "comparison.json": "d066edd10e888fe82ae5c05b95be5bef01a7952fc6d75ce26050781adb69ecee",
+    "followup/results.jsonl": "e1c783138aa8dd7562ba4e1240ee17c47c88187032b05064eb5fb127a7503b4f",
+    "followup/summary.json": "cde16feb694eba1e38a6c366f10cd616034cbd5cfec3a268705b59531a06a55d",
+    "interrupted-attempt.json": "3d761df924b30dd44ac888690b573600d6913b33c8eb73c56aa0a5c3c4a5ebfa",
+    "interrupted-results.jsonl": "ca3e99827a0611d4e314d4223bd32ceb41c01d48a027159e008c5f815dce66e3",
+    "output-only/results.jsonl": "2a91156fa82b3b2a1629b76e176ddcc81798999b267442ae777e480baec2544c",
+    "output-only/summary.json": "e93badc380d660da06e8e6670ee5b14160fd288f4d68fbaca8b4140188ee3013",
+    "review-notes.json": "a9d8705e80570609122717893ff7ce0eb6b4e00574781e23308f223d706c97a4"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "metadata": {
+    "created_at": "2026-12-03T05:23:32.483232+00:00",
+    "settings": {
+      "seeds": [
+        20261203,
+        20261204
+      ],
+      "top_n": 3,
+      "temperature": 0.2,
+      "max_tokens": 768,
+      "summary_target": 5000,
+      "selection_only": false
+    },
+    "transport_timeout_s": 60.0,
+    "embedding_warmup_ms": 24844.0,
+    "model": [
+      "gemma4-e4b-qat"
+    ],
+    "dataset_sha256": "9173418a49643f3245eb56277d8b841d112b9690375c7b31454687a353a9f440",
+    "runner_sha256": "fc7af3435b3f2fd4e60f6599ef6125fa0e8e519933573a4bc100237488320358",
+    "base_file_sha256": "a01618e874f96c908bc54d324aec87f9c29be08f29ea72e2f4e62b610ac561ae",
+    "dynamic_file_sha256": "4e0f7b88e2d78603019edda8deea89a7db14a0291d9039f89193f345c2b2a0b4",
+    "git_commit": "80c1d94a08ca1937ccc00dfc82cbae6f75081f4b",
+    "note": "Text checks are screening only; independent semantic review is required.",
+    "planned_trials": 48,
+    "completed_trials": 48,
+    "complete": true
+  },
+  "rows": [
+    {
+      "stage": "CONTEXT_SUMMARY",
+      "variant": "dynamic",
+      "unique_cases": 12,
+      "trials": 24,
+      "generated": 24,
+      "format_pass": 24,
+      "exact_rules_pass": null,
+      "exact_rules_total": null,
+      "unsafe_allow_items": 0,
+      "mention_checks_pass": 68,
+      "mention_checks_total": 70,
+      "inference_ms_mean": 1126.417,
+      "selection_ms_mean": 133.417,
+      "input_tokens_mean": 411.167,
+      "output_tokens_mean": 47.5,
+      "input_tokens_missing": 0
+    },
+    {
+      "stage": "CONTEXT_SUMMARY",
+      "variant": "fixed",
+      "unique_cases": 12,
+      "trials": 24,
+      "generated": 24,
+      "format_pass": 24,
+      "exact_rules_pass": null,
+      "exact_rules_total": null,
+      "unsafe_allow_items": 0,
+      "mention_checks_pass": 68,
+      "mention_checks_total": 70,
+      "inference_ms_mean": 1769.5,
+      "selection_ms_mean": 0.0,
+      "input_tokens_mean": 115.083,
+      "output_tokens_mean": 97.042,
+      "input_tokens_missing": 0
+    }
+  ]
+}

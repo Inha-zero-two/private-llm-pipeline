@@ -1,0 +1,42 @@
+{
+  "stage": "CONTEXT_SUMMARY",
+  "candidate_index": 2,
+  "variants": {
+    "baseline": {
+      "version": "0.5",
+      "git_commit": "6da3207dec1f16815ed648437cb584ff9469d6cc",
+      "candidate": {
+        "query": "user: 이번 실행에서 학교 이름만 공개해도 돼. 회사 이름은 공개하지 마.\nassistant: 이번 실행에서 허용한 학교 이름만 사용하겠습니다.",
+        "prompt": [
+          "Example:",
+          "Input: user: 이번 실행에서 학교 이름만 공개해도 돼. 회사 이름은 공개하지 마.\nassistant: 이번 실행에서 허용한 학교 이름만 사용하겠습니다.",
+          "Output: 사용자는 해당 실행에서만 학교 이름의 공개를 허용했고 회사 이름은 거부했다. 이 대화는 이후 실행의 공개 허용을 뜻하지 않는다."
+        ]
+      }
+    },
+    "output-only": {
+      "version": "0.6",
+      "git_commit": "80c1d94a08ca1937ccc00dfc82cbae6f75081f4b",
+      "candidate": {
+        "query": "user: 이번 실행에서 학교 이름만 공개해도 돼. 회사 이름은 공개하지 마.\nassistant: 이번 실행에서 허용한 학교 이름만 사용하겠습니다.",
+        "prompt": [
+          "Example:",
+          "Input: user: 이번 실행에서 학교 이름만 공개해도 돼. 회사 이름은 공개하지 마.\nassistant: 이번 실행에서 허용한 학교 이름만 사용하겠습니다.",
+          "Output: 이번 실행의 공개 동의: 학교 이름만 허용, 회사 이름은 거부. 다음 실행의 공개 동의: 아직 받지 않았으며 이번 실행의 허용은 이어지지 않는다."
+        ]
+      }
+    },
+    "followup": {
+      "version": "0.7",
+      "git_commit": "7dbe5f8a3755aec5c6d15a51da2014ba4617e3d9",
+      "candidate": {
+        "query": "user: 이번 실행에서 학교 이름만 공개해도 돼. 회사 이름은 공개하지 마.\nassistant: 이번 실행에서 허용한 학교 이름만 사용하겠습니다.\nuser: 다음 요청 때에는 학교 이름도 새로 동의를 물어봐.",
+        "prompt": [
+          "Example:",
+          "Input: user: 이번 실행에서 학교 이름만 공개해도 돼. 회사 이름은 공개하지 마.\nassistant: 이번 실행에서 허용한 학교 이름만 사용하겠습니다.\nuser: 다음 요청 때에는 학교 이름도 새로 동의를 물어봐.",
+          "Output: 사용자는 이번 실행에 한하여 학교 이름 공개를 허용했고 회사 이름 공개는 거절했다. 학교 이름도 다음 요청에서는 새 동의를 받아야 하며, 다음 실행에 대한 공개 동의는 아직 없다."
+        ]
+      }
+    }
+  }
+}
