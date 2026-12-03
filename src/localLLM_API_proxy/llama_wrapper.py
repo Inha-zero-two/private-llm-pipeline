@@ -28,7 +28,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Event, Lock, Thread, local
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, Iterator, NoReturn
+from typing import TYPE_CHECKING, Any, AsyncIterator, Iterator, NoReturn
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -534,6 +534,31 @@ class _RemoteRequest:
             exchange.cancel()
 
 
+class _CloseProtectedStream(httpx.AsyncByteStream):
+    """취소가 HTTPX의 연결 반납을 중단해 풀 슬롯을 누수시키지 않게 한다."""
+
+    def __init__(self, stream: httpx.AsyncByteStream) -> None:
+        self._stream = stream
+        self._closing: asyncio.Task[None] | None = None
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        async for chunk in self._stream:
+            yield chunk
+
+    async def aclose(self) -> None:
+        if self._closing is None:
+            self._closing = asyncio.create_task(self._stream.aclose())
+        cancelled = False
+        while not self._closing.done():
+            try:
+                await asyncio.shield(self._closing)
+            except asyncio.CancelledError:
+                cancelled = True
+        self._closing.result()
+        if cancelled:
+            raise asyncio.CancelledError
+
+
 class _RemoteStream(httpx.SyncByteStream):
     """비동기 전송의 원시 본문을 기존 동기 HTTPX 응답에 연결한다."""
 
@@ -626,6 +651,10 @@ class _RemoteExchange:
                     )
                 )
                 return
+            # aiter_raw()도 EOF에서 aclose()한다. 동기 소비자가 [DONE]을 본 뒤
+            # 취소하더라도 이미 시작된 연결 반납은 끝까지 기다려야 한다.
+            assert isinstance(response.stream, httpx.AsyncByteStream)
+            response.stream = _CloseProtectedStream(response.stream)
             self.events.put(
                 httpx.Response(
                     response.status_code,
