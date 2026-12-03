@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from threading import RLock
+from typing import TYPE_CHECKING
 
+from ..config import DEFAULT_DYNAMIC_TOP_N
 from ..models.context import CONVERSATION, ContextInput, ContextUse
+from ..models.enums import PromptIdx
 from ..models.errors import (
     ErrorCode,
     ErrorStage,
@@ -15,6 +18,9 @@ from ..models.errors import (
     model_failure,
 )
 from .local_llm_runner import MAX_OUTPUT_TOKENS, N_CTX, PROMPT_MARGIN, LocalLLMRunner
+
+if TYPE_CHECKING:
+    from ..data.dynamic_prompt_chooser import DynamicPromptChooser
 
 # 일반 답변 5,000토큰과 요약 5,000토큰을 각각 확보한 자동 압축 기준
 COMPACTION_LIMIT = N_CTX - 2 * MAX_OUTPUT_TOKENS - PROMPT_MARGIN  # 21,744토큰
@@ -39,6 +45,8 @@ class ContextManager:
         *,
         compaction_limit: int = COMPACTION_LIMIT,
         compaction_target: int = COMPACTION_TARGET,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
     ) -> None:
         """채팅의 영속 대화 또는 실행의 임시 작업 공간과 압축 설정 초기화.
 
@@ -46,6 +54,8 @@ class ContextManager:
         임시 작업 공간이며 Runner가 실행별 객체로 격리한다.
         """
         self._runner = runner
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
         self.chat_id = chat_id
         self._store = getattr(runner, "chat_manager", None)
         self._history: _History | None = None
@@ -169,17 +179,36 @@ class ContextManager:
         요청 중 오류, 나머지 실패 응답 또는 빈 요약은 예외로 전달.
         """
         try:
-            summary, success, _, _, reason = self._runner.manual_request(
-                text,
+            system_prompt = (
                 self._system_prompt
                 if target is None
                 else self._system_prompt.replace(
                     f"at most {self._target} tokens", f"at most {target} tokens"
-                ),
+                )
+            )
+            options: dict[str, str] = {}
+            if self._chooser is not None:
+                composed, options["prompt_version"] = self._chooser.build_prompt(
+                    PromptIdx.CONTEXT_SUMMARY, text, self._dynamic_top_n, run_id=run_id
+                )
+                system_prompt = composed.replace(
+                    "{target_tokens}", str(self._target if target is None else target)
+                )
+                input_limit = self._runner.get_input_limit(
+                    system_prompt, max_tokens=COMPACTION_MAX_TOKENS
+                )
+                if len(self._runner.tokenize(text)) > input_limit:
+                    raise PipelineError(
+                        ErrorCode.INPUT_LIMIT_EXCEEDED, ErrorStage.COMPACTION
+                    )
+            summary, success, _, _, reason = self._runner.manual_request(
+                text,
+                system_prompt,
                 run_id=run_id,
                 max_tokens=COMPACTION_MAX_TOKENS,
                 log_call=False,
                 interruptible=False,
+                **options,
             )
         except Exception as error:
             info = describe_error(error, ErrorStage.COMPACTION)

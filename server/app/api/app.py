@@ -124,6 +124,8 @@ def create_app(
     """db_path: 채팅·실행 기록 DB. 생략하면 CHAT_DB_PATH 설정(기본 server/data/chat.sqlite3).
     runner_factory · frontier_factory · prompt_chooser_factory: 모듈 생성 함수.
     생략하면 실제 LocalLLMRunner·FrontierClient·DynamicPromptChooser를 만든다.
+    runner_factory와 frontier_factory는 dynamic_prompt_chooser·dynamic_top_n 키워드를
+    받아 생성하는 실행기와 클라이언트에 전달해야 한다.
     comparison_factory: 비교 기능을 만드는 함수. 생략하면 비교 기능이 없다.
     """
     db_file = db_path or configured_db_path()

@@ -4,15 +4,18 @@
 
 **목적:** `PromptManager`가 보관하는 고정 시스템 프롬프트 뒤에 사용자 입력과 의미적으로 가장 유사한 후보 프롬프트(예: 도메인별 퓨샷 예시)를 CPU 임베딩 모델로 선택해 붙여 준다.
 
+현재 확장은 PR #75의 `a536145`에서 시작한 `feat/dynamic-prompts-query-rebuild`다. V5는 병합하지 않았다. 원본 NEEDS 29개를 유지하며 실제 LLM 호출이 있는 14단계의 후보 108개를 제공한다. [원본과 새 구현의 차이·모든 모듈의 조립 원리·비LLM 작업](prompt-rebuild-audit.md)을 먼저 확인한다. 현재 후보 버전은 `0.4-rebuild.2`다.
+
 ## 파일 형식 (`server/app/prompts/dynamic_prompts.json`)
 
 - 최상위 키는 `version`과 `candidates` 두 개만 둔다.
 - `candidates`는 `PromptIdx` 단계 이름을 키로 하는 사전이며, 각 항목은 유사도 비교용 기준 문장(`query`)과 실제 프롬프트에 붙일 내용(`prompt`, 문자열 또는 줄 단위 문자열 배열)으로 구성한다.
+- `query`에는 핵심 주제와 판단 조건을 담은 짧은 설명을 쓴다. 실제 입력 전체나 JSON 구문을 복사해야 한다는 조건은 없다. 구체적인 JSON·목록·상황과 기대 출력은 `prompt`의 Input/Output에 둔다. 네 구조화 단계의 실제 검색 입력도 대상·범위·동작·응답을 읽어낸 문장으로 바꾸되, 생성 모델에 보낼 원문은 바꾸지 않는다.
 - `NEEDS` 고정 프롬프트에는 범용 예시 2개(외부 정보 필요 / 로컬 직답 가능 시 `{"needs": []}`)를 유지하고, 후보 풀은 PUPA 데이터셋 기반 도메인 유형과 일반 LLM 다빈도 질문 유형을 포괄하는 영어 퓨샷 예시(직답 가능 유형은 `{"needs": []}` 포함)로 구성한다. 다국어 임베딩으로 사용자 질문의 언어와 무관하게 유사한 예시를 선택해 뒤에 붙인다.
 
 ```json
 {
-  "version": "0.3",
+  "version": "0.4-rebuild.2",
   "candidates": {
     "NEEDS": [
       {
@@ -42,7 +45,7 @@
 - `EmbeddingGemma 2` 텍스트 전용 INT8 ONNX 모델인 `surus-ai/embeddinggemma-2-onnx` (CPU 실행, 768차원)만 사용한다. 모델 교체 설정은 제공하지 않는다.
 - 질문에는 `task: search result | query: `, 후보에는 `title: none | text: ` 접두사를 적용한다.
 - `DYNAMIC_PROMPT_ENABLED`: `false` / `0` / `no` / `off` 시 동적 프롬프트 비활성화 (기본 `true`)
-- `DYNAMIC_PROMPT_TOP_N`: `NEEDS` 단계에서 선택할 후보 개수 (기본 `3`)
+- `DYNAMIC_PROMPT_TOP_N`: 실제 연동한 단계에서 선택할 후보 개수 (공통 기본 `3`). DECIDE_CONTEXT는 후보와 호출이 없다.
 
 ## 장애 폴백과 로그 기록
 

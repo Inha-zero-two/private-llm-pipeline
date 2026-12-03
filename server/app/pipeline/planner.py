@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.config import DEFAULT_DYNAMIC_TOP_N
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
 from app.models.llm_results import JudgeResult
@@ -40,11 +41,13 @@ class Planner:
         dynamic_prompt_chooser: DynamicPromptChooser | None = None,
         *,
         needs_top_n: int = NEEDS_DYNAMIC_TOP_N,
+        judge_top_n: int = DEFAULT_DYNAMIC_TOP_N,
     ) -> None:
         """로컬 모델 실행기와 동적 프롬프트 선택기 저장."""
         self._runner = local_llm_runner
         self._chooser = dynamic_prompt_chooser
         self._needs_top_n = needs_top_n
+        self._judge_top_n = judge_top_n
 
     def list_needs(
         self,
@@ -221,8 +224,15 @@ class Planner:
         if raw_plan is None and ok and self._runner is None:
             raise PipelineError(ErrorCode.CONFIGURATION_ERROR, ErrorStage.JUDGE)
         if raw_plan is None and ok and self._runner is not None:
+            options: dict[str, str] = {}
+            if self._chooser is not None:
+                options["system_prompt"], options["prompt_version"] = (
+                    self._chooser.build_prompt(
+                        PromptIdx.JUDGE, judge_input, self._judge_top_n, run_id=run_id
+                    )
+                )
             raw_plan, ok, *_, reason = self._runner.request(
-                run_id, judge_input, PromptIdx.JUDGE, chat_id
+                run_id, judge_input, PromptIdx.JUDGE, chat_id, **options
             )
             if not ok:
                 raise model_failure(reason, ErrorStage.JUDGE)

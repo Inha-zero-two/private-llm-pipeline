@@ -12,6 +12,7 @@ from threading import Condition, Event, Lock, Thread, current_thread, get_ident
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 
+from ..config import DEFAULT_DYNAMIC_TOP_N
 from ..models.context import ContextBinding, ContextInput, ContextUse
 from ..models.enums import PromptIdx
 from ..models.errors import (
@@ -26,6 +27,7 @@ from .local_res_parser import OutputFormatError, parser
 
 if TYPE_CHECKING:
     from ..data.chat_manager import ChatManager
+    from ..data.dynamic_prompt_chooser import DynamicPromptChooser
     from ..data.prompt_manager import PromptManager
     from .context_manager import ContextManager
 
@@ -60,6 +62,8 @@ class LocalLLMRunner:
         max_concurrent_requests: int = 4,
         prompt_manager: PromptManager | None = None,
         chat_manager: ChatManager | None = None,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
     ) -> None:
         """공유 모델과 채팅·실행별 대화 관리 객체 초기화.
 
@@ -86,6 +90,8 @@ class LocalLLMRunner:
         self._timeout = timeout
         self.prompt_manager = prompt_manager
         self.chat_manager = chat_manager
+        self._prompt_chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
         self._busy = Lock()  # 네이티브 모델 사용 중 중복 접근 방지용 잠금
         self._remote = False
         self._configured_concurrency = max_concurrent_requests
@@ -190,7 +196,12 @@ class LocalLLMRunner:
                 # 앞선 같은 실행의 생성이 끝났다면 그 객체를 재사용한다.
                 if run_id in self.context_managers:
                     return self.context_managers[run_id]
-            manager = ContextManager(self, run_id)
+            manager = ContextManager(
+                self,
+                run_id,
+                dynamic_prompt_chooser=self._prompt_chooser,
+                dynamic_top_n=self._dynamic_top_n,
+            )
             with self._context_lock:
                 self.context_managers[run_id] = manager
                 del self._context_init_locks[run_id]
@@ -217,7 +228,12 @@ class LocalLLMRunner:
                     # 이전 초기화의 대기 중 LRU에서 퇴출됐다면 새 초기화에 합류한다.
                     if self._chat_context_init_locks.get(chat_id) is not init_lock:
                         continue
-                manager = ContextManager(self, chat_id)
+                manager = ContextManager(
+                    self,
+                    chat_id,
+                    dynamic_prompt_chooser=self._prompt_chooser,
+                    dynamic_top_n=self._dynamic_top_n,
+                )
                 with self._context_lock:
                     if len(self._chat_contexts) >= CONTEXT_CACHE_SIZE:
                         self._chat_contexts.pop(next(iter(self._chat_contexts)))
@@ -309,6 +325,7 @@ class LocalLLMRunner:
         on_token: Callable[[str], None] | None = None,
         interruptible: bool = True,
         stage: ErrorStage = ErrorStage.PIPELINE,
+        prompt_version: str | None = None,
     ) -> RequestResult:
         """직접 지정한 입력과 시스템 프롬프트로 응답 요청 후 답변 반환.
 
@@ -316,6 +333,7 @@ class LocalLLMRunner:
         사용량을 받지 못한 경우 토큰 수는 None. 이전 대화 추가와 결과 파싱은 생략.
         run_id: 실행 ID. stop(run_id)로 중지할 요청은 같은 ID 전달 필요.
         log_call: 일반 요청 로그 함수 호출 여부. interruptible: stop으로 중지 가능 여부.
+        prompt_version: 직접 조립한 시스템 프롬프트의 버전. 호출 로그에 그대로 기록.
         대화 압축 시 두 설정 모두 False로 지정해 일반 로그를 생략하고 압축 완료까지 수신.
         출력 상한(length)으로 끝나면 같은 입력으로 최대 3회 요청 후 length_failed 반환.
         """
@@ -379,7 +397,7 @@ class LocalLLMRunner:
                             input_,
                             "".join(output),
                             prompt_idx=None,
-                            prompt_version=None,
+                            prompt_version=prompt_version,
                             elapsed_ms=(monotonic() - started) * 1000,
                             format_valid=None,
                             failure_reason=attempt_failure,

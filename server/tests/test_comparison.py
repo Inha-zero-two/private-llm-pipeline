@@ -148,12 +148,13 @@ class World:
         app = create_app(
             db_path=self.db_path,
             prompt_chooser_factory=lambda *_: None,
-            frontier_factory=lambda prompts: FrontierClient(
+            frontier_factory=lambda prompts, **options: FrontierClient(
                 prompts,
                 api_key=SECRET,
                 base_url="https://gateway.test/v1",
                 env_file=None,
                 transport=httpx.MockTransport(self.gateway),
+                **options,
             ),
             comparison_factory=(factory or self.factory) if compare else None,
         )

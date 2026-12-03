@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from app.config import DEFAULT_DYNAMIC_TOP_N
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
 from app.models.schemas import PDId as PDId
@@ -12,6 +13,7 @@ from app.models.schemas import PDItem as PDItem
 from app.models.schemas import PDTable as PDTable
 
 if TYPE_CHECKING:
+    from app.data.dynamic_prompt_chooser import DynamicPromptChooser
     from app.models.llm_results import Rule
     from app.models.schemas import PrivacySetting
     from app.runtime.local_llm_runner import LocalLLMRunner
@@ -28,9 +30,17 @@ CATEGORY_LABEL: dict[int, str] = {
 class PDDetector:
     """질문에서 개인정보를 찾아내는 클래스."""
 
-    def __init__(self, local_llm_runner: LocalLLMRunner | None = None) -> None:
-        """로컬 모델 실행기 저장."""
+    def __init__(
+        self,
+        local_llm_runner: LocalLLMRunner | None = None,
+        dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+        *,
+        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
+    ) -> None:
+        """로컬 모델 실행기와 공유 동적 프롬프트 선택기 저장."""
         self._runner = local_llm_runner
+        self._chooser = dynamic_prompt_chooser
+        self._dynamic_top_n = dynamic_top_n
 
     def detect(
         self,
@@ -54,18 +64,27 @@ class PDDetector:
         # 2. 직접 전달한 결과가 없으면 공유 실행기로 개인정보 검출 요청
         if found_items is None and ok and self._runner is not None:
             options: dict[str, str] = {}
-            if deny_rules and setting is not None:
-                prompts = self._runner.prompt_manager
-                if prompts is None:
-                    raise PipelineError(
-                        ErrorCode.CONFIGURATION_ERROR,
-                        ErrorStage.DETECT,
-                        "추가 보호 규칙에 적용할 기본 프롬프트가 없습니다",
+            if self._chooser is not None:
+                options["system_prompt"], options["prompt_version"] = (
+                    self._chooser.build_prompt(
+                        PromptIdx.DETECT, question, self._dynamic_top_n, run_id=run_id
                     )
-                options["system_prompt"] = self._build_detect_prompt(
-                    prompts.get_prompt(PromptIdx.DETECT), deny_rules, setting.text
                 )
-                options["prompt_version"] = prompts.get_version()
+            if deny_rules and setting is not None:
+                if "system_prompt" not in options:
+                    prompts = self._runner.prompt_manager
+                    if prompts is None:
+                        raise PipelineError(
+                            ErrorCode.CONFIGURATION_ERROR,
+                            ErrorStage.DETECT,
+                            "추가 보호 규칙에 적용할 기본 프롬프트가 없습니다",
+                        )
+                    options["system_prompt"] = prompts.get_prompt(PromptIdx.DETECT)
+                    options["prompt_version"] = prompts.get_version()
+                # 현재 사용자의 보호 규칙을 예시 뒤에 붙여 두 내용을 모두 보존한다.
+                options["system_prompt"] = self._build_detect_prompt(
+                    options["system_prompt"], deny_rules, setting.text
+                )
             found_items, ok, *_, reason = self._runner.request(
                 run_id, question, PromptIdx.DETECT, chat_id, **options
             )

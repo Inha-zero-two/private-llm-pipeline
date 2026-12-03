@@ -1,0 +1,176 @@
+{
+  "metadata": {
+    "reference": "a536145bb21e31fa5f81f5e17ad9fa444946e93e",
+    "git_commit": "c19f205ada2c33db5b28fb99e6b87eaaa444160a",
+    "embedding_model": "surus-ai/embeddinggemma-2-onnx",
+    "cases": 6,
+    "expected_in_top3": 5,
+    "generation_calls": 0,
+    "files": {
+      "app\\prompts\\dynamic_prompts.json": "a42fe0ea3835b2f8b18912b617ca471ecd4af660def5f9a930f419874114504c",
+      "app\\prompts\\prompts.json": "6dc333915165f3aebdac413def09d0241166cbb70e822915c3fcd477319ac56a",
+      "qa\\inspect_prompt_selection.py": "92c6dc5bedae4f7f9f8471638ea3a592bb653ab99023fd920d73428f78c518c6",
+      "app\\data\\prompt_retrieval.py": "640e2c7a5ddb0f759faabff6121c8af29a62882ab6068f380201ba7d4dc6d8de",
+      "qa\\query_selection_cases.jsonl": "ad6b7e6c99a1bbb3f9c03b45e4a0354dcbcb3f834ad23f1be49571547e134abc"
+    },
+    "note": "Hand-written retrieval smoke checks; not generation accuracy or independent validation."
+  },
+  "results": [
+    {
+      "id": "resume-entities",
+      "stage": "DETECT",
+      "input": "한빛대학교를 졸업한 정하람입니다. 별솔테크에 지원하려고 합니다. 소개 문장을 다듬어 주세요.",
+      "expected_candidate": 0,
+      "search_target": "한빛대학교를 졸업한 정하람입니다. 별솔테크에 지원하려고 합니다. 소개 문장을 다듬어 주세요.",
+      "selected_indices": [
+        0,
+        4,
+        7
+      ],
+      "selected_queries": [
+        "resume student university employer person name contact email employment application",
+        "general academic medical knowledge technical explanation no specific person no entities",
+        "generic education skills occupation quantities dates no identifiable information"
+      ],
+      "scores": [
+        0.6377,
+        0.6144,
+        0.5966
+      ],
+      "expected_in_top3": true,
+      "fallback": false,
+      "prompt_version": "0.9+dyn:0.4-rebuild.1",
+      "system_sha256": "0431fab7c305d70d01c08cc9ef22fd2551507cbe6c7aed9d4b95de7ffd04b2f6"
+    },
+    {
+      "id": "equity-finance",
+      "stage": "NEEDS",
+      "input": "How do I estimate a stock's fair value from its beta, risk-free rate, equity risk premium and expected dividend growth?",
+      "expected_candidate": 1,
+      "search_target": "How do I estimate a stock's fair value from its beta, risk-free rate, equity risk premium and expected dividend growth?",
+      "selected_indices": [
+        1,
+        0,
+        27
+      ],
+      "selected_queries": [
+        "corporate finance equity valuation CAPM cost of equity dividend growth calculation",
+        "startup business plan preliminary cost estimation financial projections retail food venture",
+        "personal finance budget debt payoff emergency fund retirement account priority"
+      ],
+      "scores": [
+        0.8053,
+        0.653,
+        0.6185
+      ],
+      "expected_in_top3": true,
+      "fallback": false,
+      "prompt_version": "0.9+dyn:0.4-rebuild.1",
+      "system_sha256": "91c149df2b587b5f1c2981f620534bffde90f3ec62fad13f033b2cae4fff9f33"
+    },
+    {
+      "id": "permanent-preferences",
+      "stage": "PARSE_RULES",
+      "input": "{\"text\": \"앞으로 연령은 공개해도 되지만 메일 주소는 계속 비공개로 저장해 줘.\"}",
+      "expected_candidate": 0,
+      "search_target": "앞으로 연령은 공개해도 되지만 메일 주소는 계속 비공개로 저장해 줘.",
+      "selected_indices": [
+        0,
+        5,
+        2
+      ],
+      "selected_queries": [
+        "persistent disclosure preference allow age deny email category rules mixed actions",
+        "temporary consent only this run do not persist app wide privacy settings",
+        "custom confidential organization project measurement protection named entity preserve qualifiers"
+      ],
+      "scores": [
+        0.7609,
+        0.7041,
+        0.6803
+      ],
+      "expected_in_top3": true,
+      "fallback": false,
+      "prompt_version": "0.9+dyn:0.4-rebuild.1",
+      "system_sha256": "1954b77b49bded960d40c94fa3cf850b0fd8df3129e95f18e7e602ae064cfbd8"
+    },
+    {
+      "id": "phone-conflict",
+      "stage": "MATCH_RULES",
+      "input": "{\"items\": [{\"text\": \"010-0000-6789\", \"category\": 0}], \"rules\": [{\"target\": \"010-0000-6789\", \"scope\": \"item\", \"action\": \"allow\"}, {\"target\": \"전화번호\", \"scope\": \"category\", \"action\": \"deny\", \"detect_en\": \"Phone numbers\"}]}",
+      "expected_candidate": 1,
+      "search_target": "비교 항목: 010-0000-6789 (식별정보)\n규칙 0: 특정 값 010-0000-6789, 공개 허용\n규칙 1: 정보 종류 전화번호, 공개 금지 (Phone numbers)",
+      "selected_indices": [
+        3,
+        6,
+        5
+      ],
+      "selected_queries": [
+        "exact item identity one specific email does not permit another email",
+        "uncertain vague category protected information no confident identity fail closed",
+        "custom protected category other project specific measurement scope no unrelated match"
+      ],
+      "scores": [
+        0.6939,
+        0.6916,
+        0.6811
+      ],
+      "expected_in_top3": false,
+      "fallback": false,
+      "prompt_version": "0.9+dyn:0.4-rebuild.1",
+      "system_sha256": "add99c97ea649d4107e83c6a51ce873a89669bc2384bb6bf3c3ad6b4d2b7b358"
+    },
+    {
+      "id": "health-notice",
+      "stage": "CONSENT",
+      "input": "{\"items\": [{\"pdId\": 317, \"text\": \"편두통\", \"category\": 1, \"label\": \"민감정보\"}], \"need\": [\"건강 상태에 맞는 일반 증상 기록 방법\"]}",
+      "expected_candidate": 1,
+      "search_target": "공개 동의 대상: 편두통 (민감정보)\n목적: 건강 상태에 맞는 일반 증상 기록 방법",
+      "selected_indices": [
+        1,
+        2,
+        3
+      ],
+      "selected_queries": [
+        "consent sensitive health condition medical privacy neutral no guarantees no pressure",
+        "multiple consent items university location separate permission partial refusal available",
+        "custom internal project confidential protected information consent realistic exposure risk"
+      ],
+      "scores": [
+        0.6839,
+        0.6257,
+        0.6211
+      ],
+      "expected_in_top3": true,
+      "fallback": false,
+      "prompt_version": "0.9+dyn:0.4-rebuild.1",
+      "system_sha256": "d4e255e6dfcd422ab8c1ed4bd83800bb6eeb3e6ed0ae485c60f70728c535b1a1"
+    },
+    {
+      "id": "partial-consent",
+      "stage": "INTERPRET_CONSENT",
+      "input": "{\"items\": [{\"pdId\": 317, \"text\": \"34세\"}, {\"pdId\": 529, \"text\": \"별솔테크\"}], \"text\": \"연령 정보만 보내고 회사는 공개하지 않을게요.\"}",
+      "expected_candidate": 0,
+      "search_target": "공개 동의에 대한 응답: 연령 정보만 보내고 회사는 공개하지 않을게요.\n대상: 34세; 별솔테크",
+      "selected_indices": [
+        0,
+        2,
+        1
+      ],
+      "selected_queries": [
+        "partial disclosure consent only age withhold employer actual pdId not array index",
+        "all disclosure allowed explicit permission every listed item once",
+        "explicit refusal single workplace do not grant unmentioned candidates"
+      ],
+      "scores": [
+        0.7266,
+        0.6952,
+        0.6903
+      ],
+      "expected_in_top3": true,
+      "fallback": false,
+      "prompt_version": "0.9+dyn:0.4-rebuild.1",
+      "system_sha256": "ed4a996d37904ea4b789afff25929de670cfe3933f4e4123850151d6b69f4bb8"
+    }
+  ]
+}

@@ -172,7 +172,10 @@ def make_client(
     closed: set[int] = set()
 
     def make(
-        outputs: dict[str, list[str]], *, gateway: Gateway | None = None
+        outputs: dict[str, list[str]],
+        *,
+        gateway: Gateway | None = None,
+        dynamic: bool = True,
     ) -> tuple[TestClient, RoutedLlama, Gateway]:
         model = RoutedLlama(outputs)
         monkeypatch.setattr(
@@ -180,18 +183,21 @@ def make_client(
         )
         gateway = gateway or Gateway()
 
-        def frontier(prompts: PromptManager) -> FrontierClient:
+        def frontier(prompts: PromptManager, **options: Any) -> FrontierClient:
             return FrontierClient(
                 prompts,
                 api_key="sk-test",
                 base_url="https://gateway.test/v1",
                 env_file=None,
                 transport=httpx.MockTransport(gateway),
+                **options,
             )
 
         def prompt_chooser(
             prompts: PromptManager, chat_manager: ChatManager
-        ) -> DynamicPromptChooser:
+        ) -> DynamicPromptChooser | None:
+            if not dynamic:
+                return None
             return DynamicPromptChooser(
                 prompts,
                 chat_manager=chat_manager,
@@ -417,11 +423,46 @@ def test_run_streams_steps_frontier_tokens_and_done(make_client: Any) -> None:
     )
     stored_events = client.app.state.pipeline.services.chat_manager.get_events(run_id)
     dyn_events = [e for e in stored_events if e.type == "dynamic_prompt"]
-    assert len(dyn_events) == 1
-    assert dyn_events[0].payload["prompt_idx"] == "NEEDS"
-    assert dyn_events[0].payload["top_n"] == 3
-    assert len(dyn_events[0].payload["selected_indices"]) == 3
-    assert dyn_events[0].payload["fallback"] is False
+    assert [e.payload["prompt_idx"] for e in dyn_events] == [
+        "DETECT",
+        "NEEDS",
+        "JUDGE",
+        "WRITE",
+        "FRONTIER",
+        "JUDGE",
+        "ANSWER",
+    ]
+    for event in dyn_events:
+        assert event.payload["top_n"] == 3
+        assert len(event.payload["selected_indices"]) == 3
+        assert event.payload["fallback"] is False
+
+
+@pytest.mark.parametrize("dynamic", [True, False])
+def test_dynamic_setting_applies_to_whole_pipeline(
+    make_client: Any, monkeypatch: pytest.MonkeyPatch, dynamic: bool
+) -> None:
+    monkeypatch.setenv("DYNAMIC_PROMPT_TOP_N", "1")
+    client, model, gateway = make_client(SIMPLE_RUN, dynamic=dynamic)
+    _, run_id = start(client, "일반적인 준비 방법")
+    wait_finished(client, run_id)
+    stored = client.app.state.pipeline.services.chat_manager.get_events(run_id)
+    selected = [event.payload for event in stored if event.type == "dynamic_prompt"]
+    assert bool(selected) is dynamic
+    for event in selected:
+        assert event["top_n"] == 1 and len(event["selected_indices"]) == 1
+    prompts = PromptManager()
+    for stage, prompt in model.system_prompts:
+        if stage != "CHECK":
+            base = prompts.get_prompt(PromptIdx(stage))
+            assert prompt.startswith(base + "\n\n") if dynamic else prompt == base
+    assert gateway.requests == [REQUEST]
+    # manual_request로 생성한 답변에도 동적 버전이 보존된다.
+    answer_log = next(
+        event.payload for event in reversed(stored) if event.type == "llm_call"
+    )
+    assert answer_log["output"] == ANSWER
+    assert ("+dyn:" in (answer_log["prompt_version"] or "")) is dynamic
 
 
 def test_reconnect_resends_only_after_last_event_id(make_client: Any) -> None:
@@ -638,7 +679,11 @@ def test_privacy_setting_is_parsed_saved_and_applied(make_client: Any) -> None:
     assert model.calls.count("PARSE_RULES") == 2
     assert "MATCH_RULES" in model.calls
     assert "GUARD" in model.calls
-    assert model.detect_prompts == [PromptManager().get_prompt(PromptIdx.DETECT)]
+    assert len(model.detect_prompts) == 1
+    assert model.detect_prompts[0].startswith(
+        PromptManager().get_prompt(PromptIdx.DETECT) + "\n\n"
+    )
+    assert "Additional protected targets" not in model.detect_prompts[0]
 
 
 def test_custom_rule_reaches_consent_and_survives_restart(make_client: Any) -> None:

@@ -16,7 +16,7 @@ import pytest
 
 from app import config
 from app.data.chat_manager import StorageError
-from app.data.dynamic_prompt_chooser import DynamicPromptChooser
+from app.data.dynamic_prompt_chooser import EMBEDDING_BATCH_SIZE, DynamicPromptChooser
 from app.data.prompt_manager import PromptManager
 from app.models.enums import PromptIdx
 from app.pipeline.planner import Planner
@@ -284,7 +284,7 @@ def test_planner_list_needs_with_and_without_chooser(tmp_path: Path) -> None:
 
 def test_real_prompt_files_schema_and_needs_split() -> None:
     prompts = PromptManager()
-    assert prompts.get_version() == "0.8"
+    assert prompts.get_version() == "0.9"
     needs_prompt = prompts.get_prompt(PromptIdx.NEEDS)
     assert "Example 1:" in needs_prompt
     assert "Example 2:" in needs_prompt
@@ -293,7 +293,7 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
-    assert chooser._version == "0.3"
+    assert chooser._version == "0.4-rebuild.2"
     needs_candidates = chooser._candidates[PromptIdx.NEEDS.name]
     assert len(needs_candidates) == 29
     direct_count = 0
@@ -311,6 +311,38 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
         if not needs:
             direct_count += 1
     assert direct_count == 4
+
+
+def test_warmup_batches_candidates_and_retains_cache_order(tmp_path: Path) -> None:
+    queries = [f"candidate-{i}" for i in range(EMBEDDING_BATCH_SIZE * 2 + 1)]
+    dyn_file = _write_json(
+        tmp_path / "dyn.json",
+        {
+            "version": "batch",
+            "candidates": {
+                "NEEDS": [{"query": query, "prompt": query} for query in queries]
+            },
+        },
+    )
+    calls: list[list[str]] = []
+    mapping = {query: [float(i + 1), 1.0] for i, query in enumerate(queries)}
+    chooser = DynamicPromptChooser(
+        PromptManager(),
+        dynamic_prompt_file=dyn_file,
+        embedder=_make_embedder(mapping, calls),
+    )
+    assert chooser.warmup()
+    assert [len(batch) for batch in calls] == [
+        EMBEDDING_BATCH_SIZE,
+        EMBEDDING_BATCH_SIZE,
+        1,
+    ]
+    assert [text for batch in calls for text in batch] == queries
+    assert list(chooser._vector_cache) == queries
+    before = len(calls)
+    chooser.select_similar("new target", queries, 2)
+    assert calls[before:] == [["new target"]]
+    chooser.close()
 
 
 def test_close_prevents_subsequent_calls(tmp_path: Path) -> None:

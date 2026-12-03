@@ -1,0 +1,6 @@
+{"id": "resume-entities", "stage": "DETECT", "input": "한빛대학교를 졸업한 정하람입니다. 별솔테크에 지원하려고 합니다. 소개 문장을 다듬어 주세요.", "expected_candidate": 0}
+{"id": "equity-finance", "stage": "NEEDS", "input": "How do I estimate a stock's fair value from its beta, risk-free rate, equity risk premium and expected dividend growth?", "expected_candidate": 1}
+{"id": "permanent-preferences", "stage": "PARSE_RULES", "input": "{\"text\": \"앞으로 연령은 공개해도 되지만 메일 주소는 계속 비공개로 저장해 줘.\"}", "expected_candidate": 0}
+{"id": "phone-conflict", "stage": "MATCH_RULES", "input": "{\"items\": [{\"text\": \"010-0000-6789\", \"category\": 0}], \"rules\": [{\"target\": \"010-0000-6789\", \"scope\": \"item\", \"action\": \"allow\"}, {\"target\": \"전화번호\", \"scope\": \"category\", \"action\": \"deny\", \"detect_en\": \"Phone numbers\"}]}", "expected_candidate": 1}
+{"id": "health-notice", "stage": "CONSENT", "input": "{\"items\": [{\"pdId\": 317, \"text\": \"편두통\", \"category\": 1, \"label\": \"민감정보\"}], \"need\": [\"건강 상태에 맞는 일반 증상 기록 방법\"]}", "expected_candidate": 1}
+{"id": "partial-consent", "stage": "INTERPRET_CONSENT", "input": "{\"items\": [{\"pdId\": 317, \"text\": \"34세\"}, {\"pdId\": 529, \"text\": \"별솔테크\"}], \"text\": \"연령 정보만 보내고 회사는 공개하지 않을게요.\"}", "expected_candidate": 0}

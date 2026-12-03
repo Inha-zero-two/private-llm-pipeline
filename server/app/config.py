@@ -55,7 +55,7 @@ def dynamic_prompt_enabled() -> bool:
 
 
 def dynamic_prompt_top_n() -> int:
-    """DYNAMIC_PROMPT_TOP_N 설정값. 양의 정수를 반환하며 잘못된 값이면 ValueError."""
+    """모든 동적 단계의 후보 개수. 양의 정수를 반환하며 잘못된 값이면 ValueError."""
     raw = setting("DYNAMIC_PROMPT_TOP_N")
     if raw is None:
         return DEFAULT_DYNAMIC_TOP_N
