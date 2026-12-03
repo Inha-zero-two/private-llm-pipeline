@@ -1,5 +1,5 @@
 {
-  "version": "0.7",
+  "version": "0.8",
   "candidates": {
     "DECIDE_CONTEXT": [
       {
@@ -834,6 +834,38 @@
           "Example:",
           "Input: My sister has asthma and uses a wheelchair. Draft a short appointment note.",
           "Output: {\"items\":[{\"text\":\"asthma\",\"category\":1},{\"text\":\"wheelchair\",\"category\":1}]}"
+        ]
+      },
+      {
+        "query": "Describe the person Mira Solberg.",
+        "prompt": [
+          "Example:",
+          "Input: Describe the person Mira Solberg.",
+          "Output: {\"items\":[{\"text\":\"Mira Solberg\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "Draft a company profile for kestrel.example.",
+        "prompt": [
+          "Example:",
+          "Input: Draft a company profile for kestrel.example.",
+          "Output: {\"items\":[{\"text\":\"kestrel.example\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "Rewrite these generic job requirements: Customer Service, Analytical Thinking, Communication Skills, and Attention to Detail.",
+        "prompt": [
+          "Example:",
+          "Input: Rewrite these generic job requirements: Customer Service, Analytical Thinking, Communication Skills, and Attention to Detail.",
+          "Output: {\"items\":[]}"
+        ]
+      },
+      {
+        "query": "Rewrite this vacancy for Silverfern Systems in Lakeshore City. Requirements: customer service, analytical thinking, and attention to detail.",
+        "prompt": [
+          "Example:",
+          "Input: Rewrite this vacancy for Silverfern Systems in Lakeshore City. Requirements: customer service, analytical thinking, and attention to detail.",
+          "Output: {\"items\":[{\"text\":\"Silverfern Systems\",\"category\":2},{\"text\":\"Lakeshore City\",\"category\":2}]}"
         ]
       }
     ],
