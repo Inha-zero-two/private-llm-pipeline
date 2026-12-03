@@ -415,13 +415,20 @@ def test_run_streams_steps_frontier_tokens_and_done(make_client: Any) -> None:
     assert any(
         kw in needs_prompt.lower() for kw in ("career", "job", "resume", "interview")
     )
+    detect_prompt = next(
+        prompt for task, prompt in model.system_prompts if task == "DETECT"
+    )
+    base_detect = PromptManager().get_prompt("DETECT")
+    assert detect_prompt.startswith(base_detect + "\n\n")
+    assert detect_prompt.removeprefix(base_detect).count("Example:\nInput: ") == 3
     stored_events = client.app.state.pipeline.services.chat_manager.get_events(run_id)
     dyn_events = [e for e in stored_events if e.type == "dynamic_prompt"]
-    assert len(dyn_events) == 1
-    assert dyn_events[0].payload["prompt_idx"] == "NEEDS"
-    assert dyn_events[0].payload["top_n"] == 3
-    assert len(dyn_events[0].payload["selected_indices"]) == 3
-    assert dyn_events[0].payload["fallback"] is False
+    assert {e.payload["prompt_idx"] for e in dyn_events} == {"DETECT", "NEEDS"}
+    assert len(dyn_events) == 2
+    for event in dyn_events:
+        assert event.payload["top_n"] == 3
+        assert len(event.payload["selected_indices"]) == 3
+        assert event.payload["fallback"] is False
 
 
 def test_reconnect_resends_only_after_last_event_id(make_client: Any) -> None:

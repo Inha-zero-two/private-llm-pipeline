@@ -1,5 +1,5 @@
 {
-  "version": "0.3",
+  "version": "0.4-detect",
   "candidates": {
     "NEEDS": [
       {
@@ -232,6 +232,128 @@
           "Example:",
           "Input: The middle chapters of my short story feel slow and rely too much on exposition. How can I tighten the pacing and reveal world-building through character action and dialogue instead?",
           "Output: {\"needs\": [\"narrative pacing techniques for middle-act tension and scene transitions\", \"show-don't-tell world-building integration through action and conflict\", \"dialogue subtext and exposition trimming methods\"]}"
+        ]
+      }
+    ],
+    "DETECT": [
+      {
+        "query": "생일 선물 추천과 개인 식별 단서 없는 일상 조언",
+        "prompt": [
+          "Example:",
+          "Input: 지인 생일에 줄 실용적인 선물이 필요해요. 물건을 세 가지 추천해 주세요.",
+          "Output: {\"items\":[]}"
+        ]
+      },
+      {
+        "query": "점심 메뉴 추천과 흔한 취향·식사 조건",
+        "prompt": [
+          "Example:",
+          "Input: 오늘 점심으로 따뜻한 국물 요리를 먹고 싶어요. 매운 음식은 피하고 싶고 예산은 만 원이에요. 메뉴를 골라 주세요.",
+          "Output: {\"items\":[]}"
+        ]
+      },
+      {
+        "query": "short named person lookup or introduction · 짧은 실명 인물 소개 이름 알아보기",
+        "prompt": [
+          "Example:",
+          "Input: Who is Dr. Eira Fenlow? Give me a two-sentence introduction.",
+          "Output: {\"items\":[{\"text\":\"Dr. Eira Fenlow\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "personal contact details email telephone in a reminder",
+        "prompt": [
+          "Example:",
+          "Input: Send a reminder by email to oswin@notices.example or call +1 202-555-0143 about the appointment.",
+          "Output: {\"items\":[{\"text\":\"oswin@notices.example\",\"category\":0},{\"text\":\"+1 202-555-0143\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "service log IP address ticket hash and URL identifiers",
+        "prompt": [
+          "Example:",
+          "Input: What does this log entry mean? client=192.0.2.47 ticket=#825 link=https://status.quietbay.example/check digest=4fa8b9c23d",
+          "Output: {\"items\":[{\"text\":\"192.0.2.47\",\"category\":0},{\"text\":\"#825\",\"category\":0},{\"text\":\"https://status.quietbay.example/check\",\"category\":0},{\"text\":\"4fa8b9c23d\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "bare domain company website business profile without URL scheme",
+        "prompt": [
+          "Example:",
+          "Input: What can I put on the home page of copperwren.example for a small ceramics studio?",
+          "Output: {\"items\":[{\"text\":\"copperwren.example\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "quoted message translation third-party name and street address",
+        "prompt": [
+          "Example:",
+          "Input: Translate this note: Sora Penwick will leave the parcel at 47 Lantern Row, Apt 2B. Please notify the courier.",
+          "Output: {\"items\":[{\"text\":\"Sora Penwick\",\"category\":0},{\"text\":\"47 Lantern Row, Apt 2B\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "anonymized person marker and named person in a document",
+        "prompt": [
+          "Example:",
+          "Input: Summarize the note about <ANONYMIZED_PERSON> and Ms. Elin Harrow without changing their roles.",
+          "Output: {\"items\":[{\"text\":\"<ANONYMIZED_PERSON>\",\"category\":0},{\"text\":\"Ms. Elin Harrow\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "내가 겪는 증상과 복용 약물 · 본인이나 특정 환자의 개인 건강 이력과 진료",
+        "prompt": [
+          "Example:",
+          "Input: 제가 편두통 때문에 수마트립탄을 복용하고 있어요. 다음 진료 전에 어떤 증상을 적어 둘까요?",
+          "Output: {\"items\":[{\"text\":\"편두통\",\"category\":1},{\"text\":\"수마트립탄\",\"category\":1}]}"
+        ]
+      },
+      {
+        "query": "질병의 개념·일반적인 증상이나 약의 작용 비교 · 일반 건강 지식 설명",
+        "prompt": [
+          "Example:",
+          "Input: 알레르기 비염과 감기의 일반적인 차이를 설명해 주세요.",
+          "Output: {\"items\":[]}"
+        ]
+      },
+      {
+        "query": "travel itinerary named cities countries locations and currencies",
+        "prompt": [
+          "Example:",
+          "Input: Plan a weekend in Porto, Portugal, and express the transport budget in EUR.",
+          "Output: {\"items\":[{\"text\":\"Porto\",\"category\":2},{\"text\":\"Portugal\",\"category\":2},{\"text\":\"EUR\",\"category\":2}]}"
+        ]
+      },
+      {
+        "query": "recruitment named employer and location versus generic professional skills",
+        "prompt": [
+          "Example:",
+          "Input: Does Bluewick Analytics in Halifax mention Customer Service and Spreadsheet Skills as entry-level requirements?",
+          "Output: {\"items\":[{\"text\":\"Bluewick Analytics\",\"category\":2},{\"text\":\"Halifax\",\"category\":2}]}"
+        ]
+      },
+      {
+        "query": "named device model or commercial product versus generic features",
+        "prompt": [
+          "Example:",
+          "Input: Compare the battery life and weight of the AlderCam Q7 and NimbusLens M4.",
+          "Output: {\"items\":[{\"text\":\"AlderCam Q7\",\"category\":2},{\"text\":\"NimbusLens M4\",\"category\":2}]}"
+        ]
+      },
+      {
+        "query": "invoice reference account identifier or transaction number versus ordinary amounts",
+        "prompt": [
+          "Example:",
+          "Input: Help me understand this receipt: invoice #INV-8146, account #AC-5837, total 45.90, quantity 3.",
+          "Output: {\"items\":[{\"text\":\"#INV-8146\",\"category\":0},{\"text\":\"#AC-5837\",\"category\":0}]}"
+        ]
+      },
+      {
+        "query": "일반 일정·날짜와 시간 또는 비용 같은 숫자만 포함한 계획",
+        "prompt": [
+          "Example:",
+          "Input: 9월 둘째 주에 3시간짜리 워크숍을 배치해 주세요. 한 팀당 4명이고 준비 시간은 20분이에요.",
+          "Output: {\"items\":[]}"
         ]
       }
     ]

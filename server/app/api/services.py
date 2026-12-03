@@ -180,6 +180,8 @@ class Pipeline:
             consent_manager = ConsentManager(chat_manager, runner, emit=self._on_event)
             from app import config
 
+            top_n = config.dynamic_prompt_top_n()
+
             main = Main(
                 call_limit=CALL_LIMIT,
                 regen_limit=REGEN_LIMIT,
@@ -189,13 +191,13 @@ class Pipeline:
                 chat_manager=chat_manager,
                 memo_manager=MemoManager(runner, prompts),
                 prompt_manager=prompts,
-                pd_detector=PDDetector(runner),
+                pd_detector=PDDetector(runner, chooser, dynamic_top_n=top_n),
                 privacy_settings=privacy_settings,
                 consent_manager=consent_manager,
                 planner=Planner(
                     runner,
                     dynamic_prompt_chooser=chooser,
-                    needs_top_n=config.dynamic_prompt_top_n(),
+                    needs_top_n=top_n,
                 ),
                 request_writer=RequestWriter(runner),
                 leak_guard=LeakGuard(runner),
