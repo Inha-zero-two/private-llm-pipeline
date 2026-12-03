@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.api.events import EventHub
+from app.config import DEFAULT_DYNAMIC_TOP_N
 from app.models.errors import ErrorStage, describe_error
 
 if TYPE_CHECKING:
@@ -40,7 +41,7 @@ BUDGET_LIMIT = 1.0
 
 # 모듈을 만드는 함수. 테스트는 모델·외부 API 전송 계층만 바꾼 것을 넘긴다.
 RunnerFactory = Callable[..., "LocalLLMRunner"]
-FrontierFactory = Callable[["PromptManager"], "FrontierClient"]
+FrontierFactory = Callable[..., "FrontierClient"]
 PromptChooserFactory = Callable[
     ["PromptManager", "ChatManager"], "DynamicPromptChooser | None"
 ]
@@ -51,17 +52,35 @@ class BusyError(Exception):
 
 
 def _default_runner(
-    *, prompt_manager: PromptManager, chat_manager: ChatManager
+    *,
+    prompt_manager: PromptManager,
+    chat_manager: ChatManager,
+    dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+    dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
 ) -> LocalLLMRunner:
     from app.runtime.local_llm_runner import LocalLLMRunner
 
-    return LocalLLMRunner(prompt_manager=prompt_manager, chat_manager=chat_manager)
+    return LocalLLMRunner(
+        prompt_manager=prompt_manager,
+        chat_manager=chat_manager,
+        dynamic_prompt_chooser=dynamic_prompt_chooser,
+        dynamic_top_n=dynamic_top_n,
+    )
 
 
-def _default_frontier(prompt_manager: PromptManager) -> FrontierClient:
+def _default_frontier(
+    prompt_manager: PromptManager,
+    *,
+    dynamic_prompt_chooser: DynamicPromptChooser | None = None,
+    dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
+) -> FrontierClient:
     from app.runtime.frontier_client import FrontierClient
 
-    return FrontierClient(prompt_manager)
+    return FrontierClient(
+        prompt_manager,
+        dynamic_prompt_chooser=dynamic_prompt_chooser,
+        dynamic_top_n=dynamic_top_n,
+    )
 
 
 def _default_prompt_chooser(
@@ -155,13 +174,22 @@ class Pipeline:
             )
             raise
         try:
+            from app import config
+
             prompts = PromptManager()
+            top_n = config.dynamic_prompt_top_n()
+            chooser = await asyncio.to_thread(
+                self._prompt_chooser_factory, prompts, chat_manager
+            )
+            self._prompt_chooser = chooser
             try:
                 # Runner는 만들 때 모델(또는 원격 서버)에 실제로 짧게 물어 연결을 확인한다.
                 runner = await asyncio.to_thread(
                     self._runner_factory,
                     prompt_manager=prompts,
                     chat_manager=chat_manager,
+                    dynamic_prompt_chooser=chooser,
+                    dynamic_top_n=top_n,
                 )
             except Exception:
                 log.error(
@@ -171,14 +199,15 @@ class Pipeline:
                 )
                 raise
             self._runner = runner
-            chooser = await asyncio.to_thread(
-                self._prompt_chooser_factory, prompts, chat_manager
+            frontier = self._frontier_factory(
+                prompts, dynamic_prompt_chooser=chooser, dynamic_top_n=top_n
             )
-            self._prompt_chooser = chooser
-            frontier = self._frontier_factory(prompts)
-            privacy_settings = PrivacySettings(chat_manager, runner)
-            consent_manager = ConsentManager(chat_manager, runner, emit=self._on_event)
-            from app import config
+            privacy_settings = PrivacySettings(
+                chat_manager, runner, chooser, dynamic_top_n=top_n
+            )
+            consent_manager = ConsentManager(
+                chat_manager, runner, chooser, dynamic_top_n=top_n, emit=self._on_event
+            )
 
             main = Main(
                 call_limit=CALL_LIMIT,
@@ -187,19 +216,24 @@ class Pipeline:
                 local_llm_runner=runner,
                 frontier_client=frontier,
                 chat_manager=chat_manager,
-                memo_manager=MemoManager(runner, prompts),
+                memo_manager=MemoManager(
+                    runner, prompts, dynamic_prompt_chooser=chooser, dynamic_top_n=top_n
+                ),
                 prompt_manager=prompts,
-                pd_detector=PDDetector(runner),
+                pd_detector=PDDetector(runner, chooser, dynamic_top_n=top_n),
                 privacy_settings=privacy_settings,
                 consent_manager=consent_manager,
                 planner=Planner(
                     runner,
                     dynamic_prompt_chooser=chooser,
-                    needs_top_n=config.dynamic_prompt_top_n(),
+                    needs_top_n=top_n,
+                    judge_top_n=top_n,
                 ),
-                request_writer=RequestWriter(runner),
-                leak_guard=LeakGuard(runner),
-                answer_generator=AnswerGenerator(runner, prompts),
+                request_writer=RequestWriter(runner, chooser, dynamic_top_n=top_n),
+                leak_guard=LeakGuard(runner, chooser, dynamic_top_n=top_n),
+                answer_generator=AnswerGenerator(
+                    runner, prompts, chooser, dynamic_top_n=top_n
+                ),
                 emit=self._on_event,
             )
             await main.init()
