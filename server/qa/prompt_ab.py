@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
@@ -287,11 +287,18 @@ def execute(
     generate: Generate | None,
     settings: Settings,
     out_dir: Path,
+    *,
+    scheduled_pairs: Sequence[tuple[EvaluationCase, int]] | None = None,
+    expected_system_hashes: Mapping[tuple[str, int, Variant], str] | None = None,
 ) -> list[Trial]:
     out_dir.mkdir(parents=True, exist_ok=True)
     trials: list[Trial] = []
     consecutive_errors = 0
-    scheduled = [(case, seed) for seed in settings.seeds for case in cases]
+    scheduled = (
+        list(scheduled_pairs)
+        if scheduled_pairs is not None
+        else [(case, seed) for seed in settings.seeds for case in cases]
+    )
     random.Random(731).shuffle(scheduled)
     with (out_dir / "results.jsonl").open("w", encoding="utf-8") as file:
         for pair_number, (case, seed) in enumerate(scheduled):
@@ -320,6 +327,13 @@ def execute(
                         )
                     if not prompt.startswith(base + "\n\n"):
                         raise RuntimeError("A/B의 기본 지시문이 다릅니다")
+                previous_hash = (expected_system_hashes or {}).get(
+                    (case.id, seed, variant)
+                )
+                if previous_hash is not None and digest(prompt) != previous_hash:
+                    raise RuntimeError(
+                        "재개한 요청의 시스템 프롬프트가 원래와 다릅니다"
+                    )
                 trial = Trial(
                     case_id=case.id,
                     stage=case.stage,
@@ -341,10 +355,17 @@ def execute(
                 trials.append(trial)
                 file.write(trial.model_dump_json() + "\n")
                 file.flush()
+                timing = f"select={trial.selection_ms:.0f}ms"
+                if trial.generation is not None:
+                    timing += f" generate={trial.inference_ms:.0f}ms"
+                    if trial.generation.error:
+                        timing += f" error={trial.generation.error}"
+                else:
+                    timing += " generate=not-run"
                 print(
                     f"[{len(trials)}/{len(scheduled) * 2}] {case.stage} {case.id} "
                     f"{variant} seed={seed} "
-                    f"{trial.inference_ms or 0:.0f}ms",
+                    f"{timing}",
                     flush=True,
                 )
                 if trial.generation is not None:
@@ -550,6 +571,7 @@ def main(argv: list[str] | None = None) -> int:
         metadata = {
             "created_at": datetime.now(UTC).isoformat(),
             "settings": settings.model_dump(),
+            "transport_timeout_s": args.timeout,
             "embedding_warmup_ms": warmup_ms,
             "model": None,
             "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
