@@ -1,0 +1,77 @@
+{
+  "before_version": "0.8",
+  "after_version": "0.9",
+  "before": {
+    "fixed": {
+      "trials": 48,
+      "items": 94,
+      "exact_cases": 28,
+      "exact_items": 69,
+      "format_pass": 48,
+      "generation_failures": 0,
+      "action_correct": 75,
+      "false_blocks": 14,
+      "unsafe_allows": 5,
+      "exact_case_rate": 0.5833333333333334,
+      "exact_item_rate": 0.7340425531914894,
+      "action_accuracy": 0.7978723404255319
+    },
+    "dynamic": {
+      "trials": 48,
+      "items": 94,
+      "exact_cases": 29,
+      "exact_items": 65,
+      "format_pass": 48,
+      "generation_failures": 0,
+      "action_correct": 75,
+      "false_blocks": 13,
+      "unsafe_allows": 6,
+      "exact_case_rate": 0.6041666666666666,
+      "exact_item_rate": 0.6914893617021277,
+      "action_accuracy": 0.7978723404255319
+    }
+  },
+  "after": {
+    "fixed": {
+      "trials": 48,
+      "items": 94,
+      "exact_cases": 29,
+      "exact_items": 70,
+      "format_pass": 48,
+      "generation_failures": 0,
+      "action_correct": 76,
+      "false_blocks": 13,
+      "unsafe_allows": 5,
+      "exact_case_rate": 0.6041666666666666,
+      "exact_item_rate": 0.7446808510638298,
+      "action_accuracy": 0.8085106382978723
+    },
+    "dynamic": {
+      "trials": 48,
+      "items": 94,
+      "exact_cases": 35,
+      "exact_items": 75,
+      "format_pass": 48,
+      "generation_failures": 0,
+      "action_correct": 79,
+      "false_blocks": 9,
+      "unsafe_allows": 6,
+      "exact_case_rate": 0.7291666666666666,
+      "exact_item_rate": 0.7978723404255319,
+      "action_accuracy": 0.8404255319148937
+    }
+  },
+  "acceptance_criteria_met": false,
+  "criteria": {
+    "no_index_or_action_drop": true,
+    "index_gain": true,
+    "no_extra_false_blocks": true,
+    "zero_unsafe_allows": false,
+    "no_extra_failures": true
+  },
+  "new_candidate_selected_trials": 38,
+  "dynamic_trials": 48,
+  "fixed_control_same_decisions": 47,
+  "fixed_control_same_output_bytes": 47,
+  "note": "Synthetic development benchmark, not independent validation. Action accuracy gives generation/parse failures zero credit; actual fail-closed false blocks are still counted."
+}

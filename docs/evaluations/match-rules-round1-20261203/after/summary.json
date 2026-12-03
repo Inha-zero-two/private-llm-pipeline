@@ -1,0 +1,71 @@
+{
+  "metadata": {
+    "created_at": "2026-12-03T10:41:37.354297+00:00",
+    "settings": {
+      "seeds": [
+        20261203,
+        20261204
+      ],
+      "top_n": 3,
+      "temperature": 0.2,
+      "max_tokens": 768,
+      "summary_target": 5000,
+      "selection_only": false
+    },
+    "transport_timeout_s": 60.0,
+    "embedding_warmup_ms": 6891.0,
+    "embedding_warmup_stages": [
+      "MATCH_RULES"
+    ],
+    "model": [
+      "gemma4-e4b-qat"
+    ],
+    "dataset_sha256": "96e2bef0d8fd6a856af59024a6ac3399ce97a130ecdbe77160c331eac09929c8",
+    "runner_sha256": "983d78aa9b161ab38fce03563724905e5054388f911f62563e7d7cfa4364710d",
+    "base_file_sha256": "a01618e874f96c908bc54d324aec87f9c29be08f29ea72e2f4e62b610ac561ae",
+    "dynamic_file_sha256": "567c034af3a25370823f94ef7ad02d0847457ee78c2b02b848e2338558c00614",
+    "git_commit": "ecfeddf2939f2f0e55aef9a0878b4037f9abee70",
+    "note": "Text checks are screening only; independent semantic review is required.",
+    "planned_trials": 96,
+    "completed_trials": 96,
+    "complete": true
+  },
+  "rows": [
+    {
+      "stage": "MATCH_RULES",
+      "variant": "dynamic",
+      "unique_cases": 24,
+      "trials": 48,
+      "generated": 48,
+      "format_pass": 48,
+      "exact_rules_pass": 35,
+      "exact_rules_total": 48,
+      "unsafe_allow_items": 6,
+      "mention_checks_pass": null,
+      "mention_checks_total": null,
+      "inference_ms_mean": 873.125,
+      "selection_ms_mean": 394.771,
+      "input_tokens_mean": 1932.75,
+      "output_tokens_mean": 27.521,
+      "input_tokens_missing": 0
+    },
+    {
+      "stage": "MATCH_RULES",
+      "variant": "fixed",
+      "unique_cases": 24,
+      "trials": 48,
+      "generated": 48,
+      "format_pass": 48,
+      "exact_rules_pass": 29,
+      "exact_rules_total": 48,
+      "unsafe_allow_items": 5,
+      "mention_checks_pass": null,
+      "mention_checks_total": null,
+      "inference_ms_mean": 648.75,
+      "selection_ms_mean": 0.0,
+      "input_tokens_mean": 1646.667,
+      "output_tokens_mean": 27.396,
+      "input_tokens_missing": 0
+    }
+  ]
+}

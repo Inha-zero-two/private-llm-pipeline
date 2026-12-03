@@ -1,0 +1,38 @@
+[
+  {
+    "file": "summary.json",
+    "source_sha256": "cbfd6a9468ca69ee8f339dc2b3032efc7a110c8b3d8c325d3f6b3515d200ef09",
+    "archived_sha256": "b15c55d7dd71a0a74a4504c3bc950f175feced235dd99ad3e2bcb0e0d074e47a",
+    "newline_normalized": true
+  },
+  {
+    "file": "summary.md",
+    "source_sha256": "2bff00f5e04194afecfc21648e567575c46d10db5b61860b58eb9882fb3dbdaa",
+    "archived_sha256": "d89defeb68a9be430f7dfcbfb70cc0675004d2dd925e89f7e4eeb8b055b1348b",
+    "newline_normalized": true
+  },
+  {
+    "file": "results.jsonl",
+    "source_sha256": "c4be8cedc6b617eda25b537c27bd169cfc63de1b70f4dbdc5f81e51b1526a9cb",
+    "archived_sha256": "58e316dbc704e99bfea7861ee2a80cba1e8eb6be0a5afe71330a31ee1a300b82",
+    "newline_normalized": true
+  },
+  {
+    "file": "dataset.jsonl",
+    "source_sha256": "96e2bef0d8fd6a856af59024a6ac3399ce97a130ecdbe77160c331eac09929c8",
+    "archived_sha256": "96e2bef0d8fd6a856af59024a6ac3399ce97a130ecdbe77160c331eac09929c8",
+    "newline_normalized": false
+  },
+  {
+    "file": "base-prompts.json",
+    "source_sha256": "a01618e874f96c908bc54d324aec87f9c29be08f29ea72e2f4e62b610ac561ae",
+    "archived_sha256": "a01618e874f96c908bc54d324aec87f9c29be08f29ea72e2f4e62b610ac561ae",
+    "newline_normalized": false
+  },
+  {
+    "file": "dynamic-candidates.json",
+    "source_sha256": "1727d8b37d59e3475d45cc060436d50da4d850c7574e27053018f4e642711245",
+    "archived_sha256": "1727d8b37d59e3475d45cc060436d50da4d850c7574e27053018f4e642711245",
+    "newline_normalized": false
+  }
+]
