@@ -10,6 +10,7 @@ from app.data.dynamic_prompt_chooser import DynamicPromptChooser
 from app.data.prompt_manager import PromptManager
 from app.models.enums import PromptIdx
 from app.models.llm_results import DetectedItem
+from qa import pupa_detect
 from qa.pupa_detect import (
     PupaSample,
     Recorder,
@@ -127,3 +128,93 @@ def test_evaluation_reaches_dynamic_detector_and_retains_failed_gold(
     assert summary["tp"] == (0 if failed else 1)
     assert summary["recall"] == (0 if failed else 0.5)
     assert summary["failed"] == int(failed)
+
+
+def test_bounded_sessions_resume_without_retrying_completed_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    path = tmp_path / "samples.csv"
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=[
+                "conversation_hash",
+                "predicted_category",
+                "user_query",
+                "pii_units",
+            ],
+        )
+        writer.writeheader()
+        for number in [1, 2]:
+            writer.writerow(
+                {
+                    "conversation_hash": str(number),
+                    "predicted_category": "job",
+                    "user_query": f"Name {number}",
+                    "pii_units": f"Name {number}",
+                }
+            )
+
+    class Chooser:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def warmup(self) -> bool:
+            return True
+
+        def close(self) -> None:
+            pass
+
+    class Runner:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            self._llm = type("Model", (), {"models": {"test-model"}})()
+
+        def close(self) -> None:
+            pass
+
+    calls = []
+
+    def respond(sample: PupaSample, *args: Any) -> dict[str, Any]:
+        calls.append(sample.row)
+        ok = sample.row == 2
+        predicted = sample.gold if ok else []
+        return {
+            "id": sample.id,
+            "row": sample.row,
+            "domain": sample.domain,
+            "ok": ok,
+            "metrics": score(sample.gold, predicted),
+            "nonverbatim_gold": [],
+            "nonverbatim_detections": [],
+            "elapsed_s": 0.1,
+            "selection": {"fallback": False},
+        }
+
+    monkeypatch.setattr(pupa_detect, "DynamicPromptChooser", Chooser)
+    monkeypatch.setattr(pupa_detect, "EvaluationRunner", Runner)
+    monkeypatch.setattr(pupa_detect, "evaluate", respond)
+    monkeypatch.setattr(pupa_detect.config, "dynamic_prompt_enabled", lambda: True)
+    out = tmp_path / "results"
+    arguments = [
+        str(path),
+        "--key-file",
+        str(tmp_path / "unused.key"),
+        "--out",
+        str(out),
+    ]
+    assert pupa_detect.main(arguments + ["--max-new-samples", "1"]) == 2
+    assert pupa_detect.main(arguments + ["--resume"]) == 0
+    assert calls == [1, 2]
+    summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    assert summary["overall"]["failed"] == 1
+    assert summary["overall"]["recall"] == 0.5
+    sessions = [
+        json.loads(line)
+        for line in (out / "sessions.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [(s["start_row"], s["last_completed_row"]) for s in sessions] == [
+        (1, 1),
+        (2, 2),
+    ]

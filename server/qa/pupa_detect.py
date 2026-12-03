@@ -333,7 +333,12 @@ def main(argv: list[str] | None = None) -> int:
     args.add_argument("--out", required=True, type=Path)
     args.add_argument("--seed", type=int, default=20261203)
     args.add_argument("--resume", action="store_true")
+    args.add_argument(
+        "--max-new-samples", type=int, help="이번 프로세스에서 처리할 새 입력 수"
+    )
     options = args.parse_args(argv)
+    if options.max_new_samples is not None and options.max_new_samples <= 0:
+        args.error("--max-new-samples는 양수여야 합니다")
     samples = load_csv(options.dataset)
     out = options.out
     metadata = {
@@ -411,6 +416,8 @@ def main(argv: list[str] | None = None) -> int:
     prompts, recorder = PromptManager(), Recorder()
     chooser = DynamicPromptChooser(prompts, chat_manager=cast(Any, recorder))
     runner = None
+    session_start = len(rows)
+    session_created_at = datetime.now(UTC).isoformat()
     try:
         started = monotonic()
         if not chooser.warmup():
@@ -444,10 +451,30 @@ def main(argv: list[str] | None = None) -> int:
                 if len(rows) >= 3 and all(not r["ok"] for r in rows[-3:]):
                     print("Stopped after three consecutive failed samples.", flush=True)
                     break
+                if (
+                    options.max_new_samples is not None
+                    and len(rows) - session_start >= options.max_new_samples
+                ):
+                    break
     finally:
         if runner is not None:
             runner.close()
         chooser.close()
+        with (out / "sessions.jsonl").open("a", encoding="utf-8") as file:
+            file.write(
+                json.dumps(
+                    {
+                        "created_at": session_created_at,
+                        "start_row": session_start + 1,
+                        "last_completed_row": len(rows),
+                        "max_new_samples": options.max_new_samples,
+                        "warmup_s": metadata.get("warmup_s"),
+                        "models": metadata["models"],
+                        "complete": len(rows) == len(samples),
+                    }
+                )
+                + "\n"
+            )
     print(f"Results: {out}")
     return 0 if len(rows) == len(samples) else 2
 
