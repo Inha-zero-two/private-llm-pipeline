@@ -156,7 +156,7 @@ def combine(plan: ResumePlan, attempts: list[Trial]) -> list[Trial]:
         raise ValueError("재개 결과에 중복 또는 예정하지 않은 요청이 있습니다")
     models = {
         t.generation.model
-        for t in plan.reused + attempts
+        for t in plan.previous + attempts
         if t.generation is not None and t.generation.model
     }
     if len(models) > 1:
@@ -268,6 +268,13 @@ def main(argv: list[str] | None = None) -> int:
             "resumed_pairs": len(plan.pending),
             "new_attempts": len(attempts),
             "completed_trials": len(combined),
+            "model": sorted(
+                {
+                    t.generation.model
+                    for t in combined
+                    if t.generation is not None and t.generation.model
+                }
+            ),
             "complete": len(combined) == plan.metadata["planned_trials"],
             "attempts_total": len(history.splitlines()) + len(attempts),
             "transport_errors_total": sum(

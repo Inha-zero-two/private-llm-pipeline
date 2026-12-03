@@ -164,3 +164,9 @@ def test_resume_rejects_changed_remote_model(tmp_path: Path) -> None:
         trial.generation.model = "different-model"
     with pytest.raises(ValueError, match="모델 이름"):
         combine(plan, attempts)
+    # 완결 쌍이 없어도 원래 성공한 한쪽 응답의 모델은 비교 기준으로 남긴다.
+    write_trials(source, trials[:1])
+    plan = load_plan(source)
+    assert not plan.reused
+    with pytest.raises(ValueError, match="모델 이름"):
+        combine(plan, attempts)
