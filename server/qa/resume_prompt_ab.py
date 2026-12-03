@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     model: Any = None
     try:
         started = monotonic()
-        if not chooser.warmup():
+        if not chooser.warmup(stages=plan.metadata.get("embedding_warmup_stages")):
             raise RuntimeError("실제 임베딩 모델을 준비하지 못했습니다")
         warmup_ms = round((monotonic() - started) * 1000, 3)
         if str(SERVER_DIR.parent) not in sys.path:

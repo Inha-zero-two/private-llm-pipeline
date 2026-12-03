@@ -38,7 +38,7 @@
 | --- | --- |
 | `select_similar(target, candidates, top_n) -> list[str]` | 타겟 문장과 후보 문자열 목록을 코사인 유사도로 비교해 상위 `top_n`개 반환 |
 | `build_prompt(prompt_idx, target, top_n, *, run_id=None) -> tuple[str, str]` | 고정 시스템 프롬프트에 유사한 단계별 후보 `top_n`개를 결합한 `(프롬프트, 버전)` 반환. 등록되지 않은 단계는 고정 프롬프트 그대로 반환 |
-| `warmup() -> bool` | 임베딩 모델 초기화 및 등록된 후보 `query` 벡터 사전 캐싱 |
+| `warmup(*, stages=None) -> bool` | 기본은 전체 후보 사전 캐싱. 단계 목록을 지정하면 해당 단계의 `query`만 준비하며, 나머지 단계는 호출 시 캐싱 |
 | `close() -> None` | 모델 참조 및 벡터 캐시 정리 |
 
 ## 임베딩 모델과 설정 (`server/.env`)

@@ -530,6 +530,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments.add_argument("--selection-only", action="store_true")
     args = arguments.parse_args(argv)
     cases = load_cases(args.dataset)
+    warmup_stages = sorted({case.stage.name for case in cases})
     settings = Settings(
         seeds=args.seeds,
         top_n=args.top_n,
@@ -547,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         warmup_started = monotonic()
-        if not chooser.warmup():
+        if not chooser.warmup(stages=warmup_stages):
             raise RuntimeError("실제 임베딩 모델을 준비하지 못했습니다")
         warmup_ms = round((monotonic() - warmup_started) * 1000, 3)
         generator: Generate | None = None
@@ -573,6 +574,7 @@ def main(argv: list[str] | None = None) -> int:
             "settings": settings.model_dump(),
             "transport_timeout_s": args.timeout,
             "embedding_warmup_ms": warmup_ms,
+            "embedding_warmup_stages": warmup_stages,
             "model": None,
             "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
             "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),

@@ -359,6 +359,41 @@ def test_close_prevents_subsequent_calls(tmp_path: Path) -> None:
         chooser.build_prompt(PromptIdx.NEEDS, "T", 1)
 
 
+def test_scoped_warmup_only_caches_requested_stage_and_other_stages_still_work(
+    tmp_path: Path,
+) -> None:
+    dyn_file = _write_json(
+        tmp_path / "dyn.json",
+        {
+            "version": "scoped",
+            "candidates": {
+                "NEEDS": [{"query": "needs-query", "prompt": "needs-example"}],
+                "MATCH_RULES": [{"query": "rules-query", "prompt": "rules-example"}],
+            },
+        },
+    )
+    calls: list[list[str]] = []
+    chooser = DynamicPromptChooser(
+        PromptManager(),
+        dynamic_prompt_file=dyn_file,
+        embedder=_make_embedder(
+            {
+                "needs-query": [1.0, 0.0],
+                "rules-query": [0.0, 1.0],
+                "target": [1.0, 0.0],
+            },
+            calls,
+        ),
+    )
+    assert chooser.warmup(stages=[PromptIdx.MATCH_RULES])
+    assert calls == [["rules-query"]]
+    assert list(chooser._vector_cache) == ["rules-query"]
+    prompt, _ = chooser.build_prompt(PromptIdx.NEEDS, "target", 1)
+    assert prompt.endswith("needs-example")
+    assert set(chooser._vector_cache) == {"rules-query", "needs-query"}
+    chooser.close()
+
+
 def test_onnx_embeddinggemma2_cpu_prefixes_and_pooling(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

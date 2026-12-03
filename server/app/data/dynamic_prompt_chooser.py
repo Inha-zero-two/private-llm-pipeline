@@ -135,14 +135,18 @@ class DynamicPromptChooser:
         self._loaded = True
         return True
 
-    def warmup(self) -> bool:
-        """임베딩 모델을 초기화하고 등록된 후보 문장 벡터를 메모리에 미리 캐싱한다."""
+    def warmup(self, *, stages: Sequence[PromptIdx | str] | None = None) -> bool:
+        """모델과 후보 벡터를 준비한다. 기본은 전체, 지정 시 해당 단계만 사전 캐싱한다."""
         if not self._loaded and not self.load_candidates():
             return False
+        names = None if stages is None else {PromptIdx(stage).name for stage in stages}
+        if names == set():
+            raise ValueError("사전 준비할 단계가 비어 있습니다")
         unique_queries = list(
             dict.fromkeys(
                 candidate.query
-                for stage_items in self._candidates.values()
+                for name, stage_items in self._candidates.items()
+                if names is None or name in names
                 for candidate in stage_items
             )
         )
