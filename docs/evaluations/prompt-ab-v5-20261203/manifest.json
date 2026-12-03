@@ -1,0 +1,9 @@
+{
+  "normalization": "Archived text uses UTF-8 with LF line endings. Runtime file-byte hashes in summary metadata refer to original local files.",
+  "files": {
+    "results.jsonl": "2d4ebb453a28ddd4fe46848ce1f676260c5032b770605445abe8e49be179e45d",
+    "attempts.jsonl": "0db27d8476900c9d984b9786329ad66de8bf88c02801312920321514c4cfacd0",
+    "summary.json": "a51f3220fad05ed0b92857a9c187bc1a00c33750e6be7dd218e141afcbfb7d4f",
+    "review-notes.json": "b543525ea544afb40b38c29db8cb693a25fb19d8ffdce2a26945c533ac7c2e92"
+  }
+}
