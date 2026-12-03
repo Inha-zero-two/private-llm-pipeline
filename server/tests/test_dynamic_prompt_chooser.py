@@ -293,7 +293,7 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
-    assert chooser._version == "0.4-rebuild.1"
+    assert chooser._version == "0.4-rebuild.2"
     needs_candidates = chooser._candidates[PromptIdx.NEEDS.name]
     assert len(needs_candidates) == 29
     direct_count = 0

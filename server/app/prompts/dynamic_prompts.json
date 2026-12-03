@@ -1,5 +1,5 @@
 {
-  "version": "0.4-rebuild.1",
+  "version": "0.4-rebuild.2",
   "candidates": {
     "CONTEXT_SUMMARY": [
       {
@@ -287,7 +287,7 @@
     ],
     "MATCH_RULES": [
       {
-        "query": "matching age permission unrelated school same broad detection category no match",
+        "query": "나이 정보는 공개 허용하지만 회사 이름은 별도 허용되지 않은 경우",
         "prompt": [
           "Example:",
           "Input: {\"items\":[{\"text\":\"27세\",\"category\":2},{\"text\":\"가온전자\",\"category\":2}],\"rules\":[{\"target\":\"나이\",\"scope\":\"category\",\"action\":\"allow\"}]}",
@@ -295,7 +295,7 @@
         ]
       },
       {
-        "query": "deny category overrides explicit item allowance regardless scope array order",
+        "query": "전화번호 전체 공개 금지와 특정 전화번호 공개 허용이 충돌하는 경우",
         "prompt": [
           "Example:",
           "Input: {\"items\":[{\"text\":\"010-0000-0000\",\"category\":0}],\"rules\":[{\"target\":\"010-0000-0000\",\"scope\":\"item\",\"action\":\"allow\"},{\"target\":\"전화번호\",\"scope\":\"category\",\"action\":\"deny\"}]}",
@@ -303,7 +303,7 @@
         ]
       },
       {
-        "query": "multiple applicable deny rules tie lowest original index final single winner",
+        "query": "같은 이메일에 범주 금지와 개별 금지가 중복 적용될 때 규칙 순서 비교",
         "prompt": [
           "Example:",
           "Input: {\"items\":[{\"text\":\"qa@example.org\",\"category\":0}],\"rules\":[{\"target\":\"이메일\",\"scope\":\"category\",\"action\":\"deny\"},{\"target\":\"qa@example.org\",\"scope\":\"item\",\"action\":\"deny\"},{\"target\":\"이메일\",\"scope\":\"category\",\"action\":\"allow\"}]}",
@@ -311,7 +311,7 @@
         ]
       },
       {
-        "query": "exact item identity one specific email does not permit another email",
+        "query": "특정 이메일 하나만 공개 허용하고 다른 이메일에는 적용하지 않는 경우",
         "prompt": [
           "Example:",
           "Input: {\"items\":[{\"text\":\"other@example.org\",\"category\":0},{\"text\":\"qa@example.org\",\"category\":0}],\"rules\":[{\"target\":\"qa@example.org\",\"scope\":\"item\",\"action\":\"allow\"}]}",
@@ -319,7 +319,7 @@
         ]
       },
       {
-        "query": "semantic alias abbreviated university matching original specific school item",
+        "query": "대학교 정식 명칭과 축약 명칭이 같은 학교를 가리키는 경우",
         "prompt": [
           "Example:",
           "Input: {\"items\":[{\"text\":\"인하대\",\"category\":2}],\"rules\":[{\"target\":\"인하대학교\",\"scope\":\"item\",\"action\":\"allow\"}]}",
@@ -327,7 +327,7 @@
         ]
       },
       {
-        "query": "custom protected category other project specific measurement scope no unrelated match",
+        "query": "프로젝트 내부 측정값 공개 금지와 무관한 지역 정보를 구분하는 경우",
         "prompt": [
           "Example:",
           "Input: {\"items\":[{\"text\":\"오로라 프로젝트 전압 0.62V\",\"category\":3},{\"text\":\"서울\",\"category\":2}],\"rules\":[{\"target\":\"오로라 프로젝트의 내부 측정값\",\"scope\":\"category\",\"action\":\"deny\"}]}",
@@ -335,7 +335,7 @@
         ]
       },
       {
-        "query": "uncertain vague category protected information no confident identity fail closed",
+        "query": "공개 허용 대상이 그것이라는 지시어뿐이라 특정 회사를 식별할 수 없는 경우",
         "prompt": [
           "Example:",
           "Input: {\"items\":[{\"text\":\"가온전자\",\"category\":2}],\"rules\":[{\"target\":\"그것\",\"scope\":\"item\",\"action\":\"allow\"}]}",
