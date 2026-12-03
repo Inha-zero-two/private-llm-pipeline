@@ -1,0 +1,38 @@
+[
+  {
+    "file": "summary.json",
+    "source_sha256": "a68c2d487787ba707dcd6f041e38c665bf1aeac5128210d83ae5eb920759d7b7",
+    "archived_sha256": "99338940c12a8d5c0f66fcf7e983ea270f8a9773ffd8dd1f3498dd5af0cecfda",
+    "newline_normalized": true
+  },
+  {
+    "file": "summary.md",
+    "source_sha256": "1aa0f67179f695c3a208e44cd99b71abce95f4e3cac2af237a6ef0c17f85e5e8",
+    "archived_sha256": "378b411c07f47539176fd7cd995fd014f97deb12f655855d26c3512ec601d0a6",
+    "newline_normalized": true
+  },
+  {
+    "file": "results.jsonl",
+    "source_sha256": "a800ef606d25deba1a30d9a73abfbc57f06ae26b2d53be9063fbeaa692c2fa09",
+    "archived_sha256": "528a74b11444baa21350261e3ecd5484abfae9d457975ef8c8cd42b0a3e37da6",
+    "newline_normalized": true
+  },
+  {
+    "file": "dataset.jsonl",
+    "source_sha256": "96e2bef0d8fd6a856af59024a6ac3399ce97a130ecdbe77160c331eac09929c8",
+    "archived_sha256": "96e2bef0d8fd6a856af59024a6ac3399ce97a130ecdbe77160c331eac09929c8",
+    "newline_normalized": false
+  },
+  {
+    "file": "base-prompts.json",
+    "source_sha256": "a01618e874f96c908bc54d324aec87f9c29be08f29ea72e2f4e62b610ac561ae",
+    "archived_sha256": "a01618e874f96c908bc54d324aec87f9c29be08f29ea72e2f4e62b610ac561ae",
+    "newline_normalized": false
+  },
+  {
+    "file": "dynamic-candidates.json",
+    "source_sha256": "adf0187c5ba8f27391173298d869714e22da12d3aa5ecd3ccefec9809b5d503c",
+    "archived_sha256": "adf0187c5ba8f27391173298d869714e22da12d3aa5ecd3ccefec9809b5d503c",
+    "newline_normalized": false
+  }
+]
