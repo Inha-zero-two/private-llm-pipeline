@@ -1,5 +1,5 @@
 {
-  "version": "0.9-detect-v5-8cards-iter2",
+  "version": "0.9-detect-v5-8cards-iter3",
   "candidates": {
     "NEEDS": [
       {
@@ -256,15 +256,15 @@
         "query": "resume cover letter job interview salary negotiation scholarship essay exam score GPA university",
         "prompt": [
           "Domain guidance (Career, Resume & Education):",
-          "- INCLUDE: Keep named employers, organizations, departments/acronyms, schools, domains/URLs, places, concrete test scores/GPAs (digits+unit), and specific academic status.",
-          "- SKIP: Do NOT extract employment/study date ranges (e.g., 2020-2021), standalone majors/subjects, exam names without scores, or generic skills/job duties."
+          "- INCLUDE: Keep named employers, organizations, departments/acronyms, schools, domains/URLs, places, school years/grades/academic status (e.g., 1st grade, combined PhD), and concrete test scores/GPAs (digits+unit).",
+          "- SKIP: Do NOT extract employment/study date ranges (e.g., 2020-2021), standalone majors/subjects, exam names without scores, or generic skills/unnamed job roles."
         ]
       },
       {
         "query": "business plan marketing customer analysis competitor brand company finance tax debt savings",
         "prompt": [
           "Domain guidance (Business, Marketing & Finance):",
-          "- INCLUDE: Extract ONLY concise entity spans (company, brand, platform, city/region, currency, personal salary/debt/tax) — NEVER extract whole marketing headlines or slogans.",
+          "- INCLUDE: Keep exact company, brand, platform, city/region, currency, and personal salary/debt/tax spans (NOT whole marketing headlines or slogans).",
           "- SKIP: Do NOT extract commercial product/service prices, physical sizes/dimensions, or generic industry/marketing buzzwords (B2B, e-commerce, SaaS)."
         ]
       },
@@ -272,31 +272,31 @@
         "query": "medical symptoms chronic disease medication side effects hospital clinic therapy mental health anxiety",
         "prompt": [
           "Domain guidance (Health, Medical & Mental Health):",
-          "- INCLUDE: Extract ONLY concise spans for a specific person's condition/drug/procedure/lab value (category 1) or named clinic/city/country (category 2) — NEVER extract full paper titles, ad headlines, or general population study topics.",
-          "- SKIP: Do NOT extract general medical specialties/departments (Cardiology, Radiology, Orthopedics), research paper titles, or generic lab kits/equipment."
+          "- INCLUDE: Keep all base entities plus a specific person's confirmed diagnosis, medication, procedure, or lab value (category 1) and named clinics/places (category 2).",
+          "- SKIP: Do NOT extract general medical specialties/departments (Cardiology, Radiology, Orthopedics), research paper titles, ad headlines, prospective/unconfirmed checkups or generic symptom questions, or generic lab equipment."
         ]
       },
       {
         "query": "lease deposit dispute dismissal unpaid wages criminal record lawsuit visa immigration nationality",
         "prompt": [
           "Domain guidance (Legal, Visa & Public Admin):",
-          "- INCLUDE: Extract personal criminal/legal records and ethnic/origin disclosures as category 1, and named parties, addresses, deposits, visa types, and countries as category 0/2.",
-          "- SKIP: Do NOT extract generic statutory terms, general legal/administrative procedures, or standalone words like \"visa\" or \"contract\"."
+          "- INCLUDE: Keep personal criminal/legal records and ethnic/origin disclosures as category 1, and named parties, addresses, deposits, visa types, and countries as category 0/2.",
+          "- SKIP: Do NOT extract generic labor/legal issue topics (unpaid wages, dismissal notice, traffic violation, school bullying), generic statutory/procedure terms, or standalone words like \"visa\" or \"contract\"."
         ]
       },
       {
-        "query": "marriage divorce family relationship counseling travel itinerary personal religion church belief",
+        "query": "family parent child age marriage divorce separation hobby club travel itinerary personal religion church",
         "prompt": [
           "Domain guidance (Personal Life, Family & Religion):",
-          "- INCLUDE: Extract marital status (divorced/separated/widowed) as category 2, personal religious roles/affiliations (e.g., deacon, church member) as category 1, and named people/places/venues.",
-          "- SKIP: Do NOT extract generic lifestyle/travel tips, ordinary trip durations/dates, or standalone topic nouns like \"religion\" or \"marriage\"."
+          "- INCLUDE: Keep every person's age (even next to a kinship word—omit only the kinship word), marital status (divorced/separated/widowed), personal hobby clubs/groups (category 2), and religious roles/affiliations (category 1).",
+          "- SKIP: Do NOT extract bare kinship words (mother, daughter, son), generic household phrases (dual-income couple), general travel tips, or standalone words like \"religion\" or \"marriage\"."
         ]
       },
       {
-        "query": "vocabulary word list dictionary everyday common nouns product spec comparison grammar tips",
+        "query": "general knowledge product spec comparison grammar writing tips vocabulary word list everyday nouns",
         "prompt": [
           "Domain guidance (General Knowledge & Word Lists):",
-          "- INCLUDE: Always still extract proper company/brand names (even homonyms of common words), named people, organizations, and personal profile facts if present.",
+          "- INCLUDE: Keep concrete named people, companies, or personal profile facts if any actually appear.",
           "- SKIP: Do NOT extract everyday common nouns, vocabulary word lists (even Title-Cased), generic product specs/features, or general concepts."
         ]
       }

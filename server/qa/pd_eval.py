@@ -127,13 +127,29 @@ def grade(result: SampleResult) -> SampleResult:
     return result
 
 
-def evaluate(sample: Sample, runner: Any, detector: PDDetector) -> SampleResult:
+def evaluate(
+    sample: Sample,
+    runner: Any,
+    detector: PDDetector,
+    *,
+    chooser: Any = None,
+    dynamic_top_n: int = 1,
+    dynamic_min_score: float | None = 0.65,
+) -> SampleResult:
     """문장 하나를 실제 검출 경로(Runner의 DETECT 요청 → PDDetector 검사)로 돌린다."""
     started = monotonic()
     result = SampleResult(id=sample.id, ok=False, elapsed_s=0.0, expected=sample.pd)
     try:
+        options: dict[str, str] = {}
+        if chooser is not None:
+            options["system_prompt"], options["prompt_version"] = chooser.build_prompt(
+                PromptIdx.DETECT,
+                sample.text,
+                dynamic_top_n,
+                min_score=dynamic_min_score,
+            )
         found, ok, input_tokens, output_tokens, reason = runner.request(
-            None, sample.text, PromptIdx.DETECT, None
+            None, sample.text, PromptIdx.DETECT, None, **options
         )
         result.input_tokens, result.output_tokens = input_tokens, output_tokens
         result.reason = reason
@@ -296,7 +312,14 @@ def render(summary: dict[str, Any], results: list[SampleResult], dataset: Path) 
 
 
 def run(
-    samples: list[Sample], runner: Any, out_dir: Path, dataset: Path
+    samples: list[Sample],
+    runner: Any,
+    out_dir: Path,
+    dataset: Path,
+    *,
+    chooser: Any = None,
+    dynamic_top_n: int = 1,
+    dynamic_min_score: float | None = 0.65,
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     detector = PDDetector(runner)
@@ -305,7 +328,14 @@ def run(
     with (out_dir / "results.jsonl").open("w", encoding="utf-8") as file:
         try:
             for index, sample in enumerate(samples, 1):
-                result = evaluate(sample, runner, detector)
+                result = evaluate(
+                    sample,
+                    runner,
+                    detector,
+                    chooser=chooser,
+                    dynamic_top_n=dynamic_top_n,
+                    dynamic_min_score=dynamic_min_score,
+                )
                 results.append(result)
                 file.write(result.model_dump_json() + "\n")
                 file.flush()
@@ -337,15 +367,39 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out", type=Path, help="결과 폴더 (기본: qa/results/pd-<시각>)"
     )
+    parser.add_argument(
+        "--dynamic", action="store_true", help="DETECT 동적 프롬프트 선택기 사용"
+    )
     args = parser.parse_args(argv)
 
     samples = load_samples(args.dataset)[: args.limit]
     out_dir = args.out or RESULTS_DIR / datetime.now().strftime("pd-%Y%m%d-%H%M%S")
 
+    from app.config import (
+        DEFAULT_DETECT_DYNAMIC_MIN_SCORE,
+        DEFAULT_DETECT_DYNAMIC_TOP_N,
+    )
+    from app.data.dynamic_prompt_chooser import DynamicPromptChooser
     from app.runtime.local_llm_runner import LocalLLMRunner
 
-    with LocalLLMRunner(prompt_manager=PromptManager()) as runner:
-        summary = run(samples, runner, out_dir, args.dataset)
+    prompts = PromptManager()
+    chooser = DynamicPromptChooser(prompts) if args.dynamic else None
+    try:
+        if chooser is not None and not chooser.warmup():
+            raise RuntimeError("동적 프롬프트 임베딩 모델 초기화에 실패했습니다")
+        with LocalLLMRunner(prompt_manager=prompts) as runner:
+            summary = run(
+                samples,
+                runner,
+                out_dir,
+                args.dataset,
+                chooser=chooser,
+                dynamic_top_n=DEFAULT_DETECT_DYNAMIC_TOP_N,
+                dynamic_min_score=DEFAULT_DETECT_DYNAMIC_MIN_SCORE,
+            )
+    finally:
+        if chooser is not None:
+            chooser.close()
     print(
         f"\n정밀도 {_pct(summary['precision'])} · 재현율 {_pct(summary['recall'])} · "
         f"F1 {_pct(summary['f1'])} · 실패 {summary['failed']}/{summary['samples']}"
