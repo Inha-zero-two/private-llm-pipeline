@@ -5,7 +5,10 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from app.config import DEFAULT_DETECT_DYNAMIC_TOP_N
+from app.config import (
+    DEFAULT_DETECT_DYNAMIC_MIN_SCORE,
+    DEFAULT_DETECT_DYNAMIC_TOP_N,
+)
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
 from app.models.schemas import PDId as PDId
@@ -36,11 +39,13 @@ class PDDetector:
         dynamic_prompt_chooser: DynamicPromptChooser | None = None,
         *,
         dynamic_top_n: int = DEFAULT_DETECT_DYNAMIC_TOP_N,
+        dynamic_min_score: float | None = DEFAULT_DETECT_DYNAMIC_MIN_SCORE,
     ) -> None:
         """로컬 모델 실행기와 공유 동적 프롬프트 선택기 저장."""
         self._runner = local_llm_runner
         self._chooser = dynamic_prompt_chooser
         self._dynamic_top_n = dynamic_top_n
+        self._dynamic_min_score = dynamic_min_score
 
     def detect(
         self,
@@ -67,7 +72,11 @@ class PDDetector:
             if self._chooser is not None:
                 options["system_prompt"], options["prompt_version"] = (
                     self._chooser.build_prompt(
-                        PromptIdx.DETECT, question, self._dynamic_top_n, run_id=run_id
+                        PromptIdx.DETECT,
+                        question,
+                        self._dynamic_top_n,
+                        run_id=run_id,
+                        min_score=self._dynamic_min_score,
                     )
                 )
             if deny_rules and setting is not None:

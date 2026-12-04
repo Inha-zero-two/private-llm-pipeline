@@ -182,6 +182,7 @@ class Pipeline:
 
             top_n = config.dynamic_prompt_top_n()
             detect_top_n = config.detect_dynamic_prompt_top_n()
+            detect_min_score = config.detect_dynamic_prompt_min_score()
 
             main = Main(
                 call_limit=CALL_LIMIT,
@@ -192,7 +193,12 @@ class Pipeline:
                 chat_manager=chat_manager,
                 memo_manager=MemoManager(runner, prompts),
                 prompt_manager=prompts,
-                pd_detector=PDDetector(runner, chooser, dynamic_top_n=detect_top_n),
+                pd_detector=PDDetector(
+                    runner,
+                    chooser,
+                    dynamic_top_n=detect_top_n,
+                    dynamic_min_score=detect_min_score,
+                ),
                 privacy_settings=privacy_settings,
                 consent_manager=consent_manager,
                 planner=Planner(

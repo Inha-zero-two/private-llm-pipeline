@@ -16,6 +16,7 @@ DEFAULT_DB_PATH = SERVER_DIR / "data" / "chat.sqlite3"
 EMBEDDING_GEMMA2_REPO = "surus-ai/embeddinggemma-2-onnx"
 DEFAULT_DYNAMIC_TOP_N = 3
 DEFAULT_DETECT_DYNAMIC_TOP_N = 1
+DEFAULT_DETECT_DYNAMIC_MIN_SCORE = 0.65
 
 
 def read_env_file(path: Path) -> dict[str, str]:
@@ -85,3 +86,21 @@ def detect_dynamic_prompt_top_n() -> int:
             f"DETECT_DYNAMIC_PROMPT_TOP_N은 1 이상의 정수여야 합니다: {value}"
         )
     return value
+
+
+def detect_dynamic_prompt_min_score() -> float | None:
+    """DETECT_DYNAMIC_PROMPT_MIN_SCORE 설정값. 0이면 게이팅 해제(None), 그 외 (0, 1] 실수."""
+    raw = setting("DETECT_DYNAMIC_PROMPT_MIN_SCORE")
+    if raw is None:
+        return DEFAULT_DETECT_DYNAMIC_MIN_SCORE
+    try:
+        value = float(raw.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"DETECT_DYNAMIC_PROMPT_MIN_SCORE는 실수여야 합니다: {raw!r}"
+        ) from exc
+    if value < 0.0 or value > 1.0:
+        raise ValueError(
+            f"DETECT_DYNAMIC_PROMPT_MIN_SCORE는 0.0~1.0 범위여야 합니다: {value}"
+        )
+    return None if value == 0.0 else value

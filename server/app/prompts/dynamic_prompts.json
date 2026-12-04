@@ -1,5 +1,5 @@
 {
-  "version": "0.6-detect-slimbase-guidance",
+  "version": "0.9-detect-gated-never9",
   "candidates": {
     "NEEDS": [
       {
@@ -240,64 +240,72 @@
         "query": "resume cover letter job application employer university degree skills hiring",
         "prompt": [
           "Domain guidance (Recruiting & Education — supplemental to base rules):",
-          "- Extract named employers, schools/universities (attended, applied to, or awarding a scholarship), named departments/units or their acronyms, and named places as category 2; extract candidate/recruiter names, emails, phones, and links as category 0.",
-          "- Exclude standalone job roles (manager, clerk, professor, HR), generic degrees, majors, courses, exams, skills, languages (Master's, finance, Python, GPA, English), and standalone scholarship; extract the named school instead."
+          "- EXTRACT: Named employers, schools/universities (attended, applied to, or awarding a scholarship), named departments/units or acronyms, and named places as 2; candidate/recruiter names, emails, phones, and links as 0.",
+          "- NEVER: Extract standalone job roles (manager, clerk, professor, HR), generic degrees, majors, courses, exams, certifications, technical skills, programming languages (Python, SQL), or standalone \"scholarship\"."
         ]
       },
       {
         "query": "medical symptoms medication patient treatment hospital clinic healthcare",
         "prompt": [
           "Domain guidance (Health & Medical — supplemental to base rules):",
-          "- Extract health conditions, symptoms, medications, and disabilities as category 1 only when tied to a specific person; exclude general academic, clinical, medical, scientific, or biological concepts and drug mechanisms.",
-          "- Extract named hospitals, clinics, health organizations, and locations as category 2; extract patient or clinician names, IDs, and contact details as category 0."
+          "- EXTRACT: Person-tied diagnoses, symptoms, medications, disabilities, and assistive aids ALWAYS as 1 (NEVER 2); named hospitals, clinics, health orgs, and places as 2; patient/clinician names, IDs, and contacts as 0.",
+          "- NEVER: Extract general medical, physiological, clinical, biological, or drug-mechanism concepts, general health advice, or unnamed specialist roles."
         ]
       },
       {
         "query": "software log API URL domain IP address ticket hash hex sys_id account identifier",
         "prompt": [
           "Domain guidance (Technical Logs, Web & Identifiers — supplemental to base rules):",
-          "- Extract every full URL, bare domain/subdomain, IP, #issue/ticket/room/account/ID number, hex or hash ID, sys_id value, and anonymized tag (e.g., <ANONYMIZED_PERSON>) verbatim as category 0.",
-          "- Extract named platforms, apps, AI models/providers, and SaaS tools as category 2; exclude generic programming languages and feature terms."
+          "- EXTRACT: Every full URL, bare domain/subdomain, IP, #issue/ticket/room/account/ID code, hex/hash/sys_id value, and anonymized tag (<ANONYMIZED_PERSON>) verbatim as 0; named platforms, apps, AI models/providers, and SaaS tools as 2.",
+          "- NEVER: Extract generic programming languages, generic protocols/acronyms (API, HTTP, SQL), ordinary log field names, source/config filenames or dotfiles (.gitignore, .yml, .json, .py), or generic feature terms."
         ]
       },
       {
         "query": "email message translation paraphrase summary reply third-party person name address",
         "prompt": [
           "Domain guidance (Messages, Emails & Translations — supplemental to base rules):",
-          "- In emails, messages, translations, lookups, or other documents, extract names of any party (including title+name and partial names), emails, phones, street/room addresses, handles, and anonymized tags as category 0.",
-          "- Keep named organizations, brands, and places inside task material as category 2; apply the same rules to quoted, summarized, or rewritten material."
+          "- EXTRACT: Inside quoted, translated, or summarized emails/messages, ALWAYS extract full and partial names of every party (including title+name), emails, phones, street/room addresses, handles, and anonymized tags as 0; named orgs, brands, and places as 2.",
+          "- NEVER: Extract bare kinship/relationship words (friend, colleague, mother, boss) or generic greetings and job titles without a proper name."
         ]
       },
       {
         "query": "business marketing competitor brand product device model social media platform handle",
         "prompt": [
           "Domain guidance (Business, Products & Social Media — supplemental to base rules):",
-          "- Extract named companies, startups, stores, competitors/example firms, employers, named departments/units or their acronyms, public agencies, NGOs, platforms/apps (even lowercase), AI models/providers, and branded products/devices/kits/models as category 2.",
-          "- Extract social handles and websites as category 0; exclude generic industry and product-feature terms or ordinary quantities."
+          "- EXTRACT: Named companies, startups, stores, competitors, public agencies, NGOs, named departments/acronyms, online platforms/apps (even lowercase), AI models, and branded product/device models as 2; @handles and websites as 0.",
+          "- NEVER: Extract generic industry, finance, or marketing concepts, generic tech terms, product features/specs/materials/measurements, ordinary counts, or topical #hashtags."
         ]
       },
       {
         "query": "travel itinerary visa nationality citizenship city country venue currency budget",
         "prompt": [
           "Domain guidance (Travel, Locations & Nationalities — supplemental to base rules):",
-          "- Extract specific cities, towns, states, counties, countries, regions, venues/branches, nationalities or demonyms in any language, and currency names/codes as category 2.",
-          "- Exclude standalone visa or passport terms (extract the country name), ordinary dates/years, trip durations, and bare numeric budgets."
+          "- EXTRACT: Specific cities, towns, states, counties, countries, regions, named venues/branches, nationalities/demonyms in ANY language, and currency names/codes (USD, EUR) as 2.",
+          "- NEVER: Extract standalone \"visa\" or \"passport\", ordinary dates/years, trip durations, or bare numeric budgets without a currency identifier."
         ]
       },
       {
         "query": "invoice receipt billing transaction account number payment schedule workshop date amount",
         "prompt": [
           "Domain guidance (Billing, Accounts & Schedules — supplemental to base rules):",
-          "- Extract specific invoice/order/account/transaction IDs as category 0; extract named vendors, banks, and currency names or codes as category 2.",
-          "- Exclude ordinary billing or scheduling dates, times, durations, headcounts, prices, totals, and generic quantities (e.g., 30 shares)."
+          "- EXTRACT: Specific invoice, order, account, or transaction IDs as 0; named vendors, banks, payment services, and currency names/codes as 2.",
+          "- NEVER: Extract general math/interest formulas, percentages, ordinary prices/totals, dates/times, durations, headcounts, generic quantities, or unnamed job roles."
         ]
       },
       {
-        "query": "personal religion politics ethnicity criminal conviction background hypothetical person A B",
+        "query": "religion political belief ethnicity labor union criminal conviction legal offense hypothetical placeholder Company X",
         "prompt": [
           "Domain guidance (Sensitive Traits & Hypothetical Actors — supplemental to base rules):",
-          "- Extract religion, politics, race/ethnicity, profanity/slurs, or criminal history as category 1 only when tied to a specific person.",
-          "- Extract full/partial names of real, public, fictional, or hypothetical people, including letter placeholders (person A/B), as category 0; extract placeholder firms (Company X) as category 2."
+          "- EXTRACT: Religion, politics, race/ethnicity, labor unions, profanity/slurs, or criminal history ALWAYS as 1 (NEVER 2) ONLY when tied to a specific person; named or letter-placeholder people (person A/B) as 0; placeholder firms (Company X) as 2.",
+          "- NEVER: Extract general historical, academic, or legal discussion of religion, politics, crime, or unnamed generic roles without a specific person."
+        ]
+      },
+      {
+        "query": "format sort clean list of everyday words objects animals vocabulary nouns",
+        "prompt": [
+          "Domain guidance (Word Lists & Formatting — supplemental to base rules):",
+          "- EXTRACT: ONLY genuine proper nouns, named people, commercial brands, companies, platforms, or real geographic places that appear inside the list (as 0 or 2).",
+          "- NEVER: Extract everyday objects, animals, foods, plants, clothing, instruments, abstract concepts, or ordinary vocabulary words even when Title-Cased or listed one by one."
         ]
       }
     ]

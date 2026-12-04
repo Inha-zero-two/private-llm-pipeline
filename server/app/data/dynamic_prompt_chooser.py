@@ -180,12 +180,17 @@ class DynamicPromptChooser:
         top_n: int,
         *,
         run_id: int | None = None,
+        min_score: float | None = None,
     ) -> tuple[str, str]:
         """고정 시스템 프롬프트에 타겟과 유사한 단계별 후보 top_n개를 결합해 반환한다."""
         if not isinstance(target, str):
             raise TypeError("target은 문자열이어야 합니다")
         if isinstance(top_n, bool) or not isinstance(top_n, int):
             raise TypeError("top_n은 정수여야 합니다")
+        if min_score is not None and (
+            isinstance(min_score, bool) or not isinstance(min_score, (int, float))
+        ):
+            raise TypeError("min_score는 실수여야 합니다")
         with self._lock:
             if self._closed:
                 raise RuntimeError("DynamicPromptChooser is closed")
@@ -203,13 +208,26 @@ class DynamicPromptChooser:
         fallback = False
         selected_indices: list[int] = []
         scores: list[float] = []
+        best_score: float | None = None
 
         try:
-            selected_queries = self.select_similar(target, queries, top_n)
-            selected_indices = _match_selected_indices(queries, selected_queries)
-            if not selected_indices:
-                raise RuntimeError("유사 후보를 찾지 못했습니다")
-            scores = self._lookup_scores(target, [queries[i] for i in selected_indices])
+            if min_score is not None:
+                scored = self._score_candidates(target, queries)
+                if not scored:
+                    raise RuntimeError("유사 후보를 찾지 못했습니다")
+                best_score = round(scored[0][2], 4)
+                for idx, _, sc in scored[:top_n]:
+                    if sc >= min_score:
+                        selected_indices.append(idx)
+                        scores.append(round(sc, 4))
+            else:
+                selected_queries = self.select_similar(target, queries, top_n)
+                selected_indices = _match_selected_indices(queries, selected_queries)
+                if not selected_indices:
+                    raise RuntimeError("유사 후보를 찾지 못했습니다")
+                scores = self._lookup_scores(
+                    target, [queries[i] for i in selected_indices]
+                )
         except Exception as exc:
             log.warning(
                 "[DynamicPromptChooser] 동적 선택 실패(%s), 기본 후보로 폴백: %s",
@@ -221,13 +239,25 @@ class DynamicPromptChooser:
             scores = []
 
         selected_prompts = [stage_candidates[i].prompt for i in selected_indices]
+        elapsed_ms = round((monotonic() - started) * 1000, 2)
         if not selected_prompts:
+            self._log_selection(
+                run_id=run_id,
+                stage=stage,
+                base_version=base_version,
+                top_n=top_n,
+                selected_indices=[],
+                scores=[],
+                elapsed_ms=elapsed_ms,
+                fallback=False,
+                min_score=min_score,
+                best_score=best_score,
+            )
             return base_prompt, base_version
 
         composed_prompt = f"{base_prompt}\n\n" + "\n\n".join(selected_prompts)
         suffix = ":fallback" if fallback else ""
         composed_version = f"{base_version}+dyn:{self._version}{suffix}"
-        elapsed_ms = round((monotonic() - started) * 1000, 2)
 
         self._log_selection(
             run_id=run_id,
@@ -238,6 +268,8 @@ class DynamicPromptChooser:
             scores=scores,
             elapsed_ms=elapsed_ms,
             fallback=fallback,
+            min_score=min_score,
+            best_score=best_score,
         )
         return composed_prompt, composed_version
 
@@ -341,27 +373,30 @@ class DynamicPromptChooser:
         scores: list[float],
         elapsed_ms: float,
         fallback: bool,
+        min_score: float | None = None,
+        best_score: float | None = None,
     ) -> None:
         """선택된 동적 프롬프트 메타데이터를 ChatManager run_events에 기록한다."""
         if self._chat_manager is None or run_id is None:
             return
         from app.data.chat_manager import StorageError
 
+        payload: dict[str, Any] = {
+            "prompt_idx": stage.name,
+            "base_version": base_version,
+            "dynamic_version": self._version,
+            "top_n": top_n,
+            "selected_indices": selected_indices,
+            "scores": scores,
+            "elapsed_ms": elapsed_ms,
+            "fallback": fallback,
+        }
+        if min_score is not None:
+            payload["min_score"] = min_score
+            payload["best_score"] = best_score
+
         try:
-            self._chat_manager.log_event(
-                run_id,
-                "dynamic_prompt",
-                {
-                    "prompt_idx": stage.name,
-                    "base_version": base_version,
-                    "dynamic_version": self._version,
-                    "top_n": top_n,
-                    "selected_indices": selected_indices,
-                    "scores": scores,
-                    "elapsed_ms": elapsed_ms,
-                    "fallback": fallback,
-                },
-            )
+            self._chat_manager.log_event(run_id, "dynamic_prompt", payload)
         except StorageError as error:
             if error.code != "RUN_FINISHED":
                 raise

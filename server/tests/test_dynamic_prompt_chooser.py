@@ -293,9 +293,9 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
-    assert chooser._version == "0.6-detect-slimbase-guidance"
+    assert chooser._version == "0.9-detect-gated-never9"
     detect_candidates = chooser._candidates[PromptIdx.DETECT.name]
-    assert len(detect_candidates) == 8
+    assert len(detect_candidates) == 9
     for candidate in detect_candidates:
         lines = candidate.prompt.splitlines()
         assert len(lines) == 3
@@ -461,9 +461,11 @@ def test_config_dynamic_prompt_helpers(
     monkeypatch.delenv("DYNAMIC_PROMPT_ENABLED", raising=False)
     monkeypatch.delenv("DYNAMIC_PROMPT_TOP_N", raising=False)
     monkeypatch.delenv("DETECT_DYNAMIC_PROMPT_TOP_N", raising=False)
+    monkeypatch.delenv("DETECT_DYNAMIC_PROMPT_MIN_SCORE", raising=False)
     assert config.dynamic_prompt_enabled() is True
     assert config.dynamic_prompt_top_n() == 3
     assert config.detect_dynamic_prompt_top_n() == 1
+    assert config.detect_dynamic_prompt_min_score() == 0.65
 
     monkeypatch.setenv("DYNAMIC_PROMPT_ENABLED", "false")
     assert config.dynamic_prompt_enabled() is False
@@ -473,6 +475,10 @@ def test_config_dynamic_prompt_helpers(
     assert config.dynamic_prompt_top_n() == 5
     monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_TOP_N", "2")
     assert config.detect_dynamic_prompt_top_n() == 2
+    monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_MIN_SCORE", "0.72")
+    assert config.detect_dynamic_prompt_min_score() == 0.72
+    monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_MIN_SCORE", "0")
+    assert config.detect_dynamic_prompt_min_score() is None
 
     monkeypatch.setenv("DYNAMIC_PROMPT_TOP_N", "0")
     with pytest.raises(ValueError):
@@ -486,3 +492,67 @@ def test_config_dynamic_prompt_helpers(
     monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_TOP_N", "abc")
     with pytest.raises(ValueError):
         config.detect_dynamic_prompt_top_n()
+    monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_MIN_SCORE", "-0.1")
+    with pytest.raises(ValueError):
+        config.detect_dynamic_prompt_min_score()
+    monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_MIN_SCORE", "1.5")
+    with pytest.raises(ValueError):
+        config.detect_dynamic_prompt_min_score()
+    monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_MIN_SCORE", "abc")
+    with pytest.raises(ValueError):
+        config.detect_dynamic_prompt_min_score()
+
+
+def test_build_prompt_min_score_gates_low_similarity_candidates(tmp_path: Path) -> None:
+    dyn_file = _write_json(
+        tmp_path / "dyn.json",
+        {
+            "version": "0.9",
+            "candidates": {
+                "DETECT": [
+                    {"query": "Q_high", "prompt": "HIGH_GUIDANCE"},
+                    {"query": "Q_low", "prompt": "LOW_GUIDANCE"},
+                ]
+            },
+        },
+    )
+    prompts = PromptManager()
+    chat = Mock()
+    chooser_miss = DynamicPromptChooser(
+        prompts,
+        dynamic_prompt_file=dyn_file,
+        chat_manager=chat,
+        embedder=_make_embedder(
+            {
+                "Q_high": [1.0, 0.0, 0.0],
+                "Q_low": [0.0, 1.0, 0.0],
+                "T_miss": [0.5, 0.0, 0.8660254],
+                "T_hit": [0.8, 0.0, 0.6],
+            }
+        ),
+    )
+    base = prompts.get_prompt(PromptIdx.DETECT)
+
+    p_miss, v_miss = chooser_miss.build_prompt(
+        PromptIdx.DETECT, "T_miss", 1, run_id=1, min_score=0.65
+    )
+    assert p_miss == base
+    assert v_miss == prompts.get_version()
+    payload_miss = chat.log_event.call_args.args[2]
+    assert payload_miss["selected_indices"] == []
+    assert payload_miss["scores"] == []
+    assert payload_miss["fallback"] is False
+    assert payload_miss["min_score"] == 0.65
+    assert payload_miss["best_score"] == 0.5
+
+    p_hit, v_hit = chooser_miss.build_prompt(
+        PromptIdx.DETECT, "T_hit", 1, run_id=2, min_score=0.65
+    )
+    assert p_hit == f"{base}\n\nHIGH_GUIDANCE"
+    assert v_hit == f"{prompts.get_version()}+dyn:0.9"
+    payload_hit = chat.log_event.call_args.args[2]
+    assert payload_hit["selected_indices"] == [0]
+    assert payload_hit["scores"] == [0.8]
+    assert payload_hit["fallback"] is False
+    assert payload_hit["best_score"] == 0.8
+    chooser_miss.close()
