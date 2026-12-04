@@ -420,14 +420,16 @@ def test_run_streams_steps_frontier_tokens_and_done(make_client: Any) -> None:
     )
     base_detect = PromptManager().get_prompt("DETECT")
     assert detect_prompt.startswith(base_detect + "\n\n")
-    assert detect_prompt.removeprefix(base_detect).count("Example:\nInput: ") == 3
+    assert detect_prompt.removeprefix(base_detect).count("Domain guidance (") == 1
     stored_events = client.app.state.pipeline.services.chat_manager.get_events(run_id)
     dyn_events = [e for e in stored_events if e.type == "dynamic_prompt"]
     assert {e.payload["prompt_idx"] for e in dyn_events} == {"DETECT", "NEEDS"}
     assert len(dyn_events) == 2
+    expected_top_n = {"DETECT": 1, "NEEDS": 3}
     for event in dyn_events:
-        assert event.payload["top_n"] == 3
-        assert len(event.payload["selected_indices"]) == 3
+        top_n = expected_top_n[event.payload["prompt_idx"]]
+        assert event.payload["top_n"] == top_n
+        assert len(event.payload["selected_indices"]) == top_n
         assert event.payload["fallback"] is False
 
 

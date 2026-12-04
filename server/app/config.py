@@ -15,6 +15,7 @@ DEFAULT_DB_PATH = SERVER_DIR / "data" / "chat.sqlite3"
 # 동적 퓨샷 프롬프트 선택용 다국어 CPU 임베딩 모델 (EmbeddingGemma 2 텍스트 전용 INT8 ONNX)
 EMBEDDING_GEMMA2_REPO = "surus-ai/embeddinggemma-2-onnx"
 DEFAULT_DYNAMIC_TOP_N = 3
+DEFAULT_DETECT_DYNAMIC_TOP_N = 1
 
 
 def read_env_file(path: Path) -> dict[str, str]:
@@ -65,4 +66,22 @@ def dynamic_prompt_top_n() -> int:
         raise ValueError(f"DYNAMIC_PROMPT_TOP_N은 정수여야 합니다: {raw!r}") from exc
     if value <= 0:
         raise ValueError(f"DYNAMIC_PROMPT_TOP_N은 1 이상의 정수여야 합니다: {value}")
+    return value
+
+
+def detect_dynamic_prompt_top_n() -> int:
+    """DETECT_DYNAMIC_PROMPT_TOP_N 설정값. 양의 정수를 반환하며 잘못된 값이면 ValueError."""
+    raw = setting("DETECT_DYNAMIC_PROMPT_TOP_N")
+    if raw is None:
+        return DEFAULT_DETECT_DYNAMIC_TOP_N
+    try:
+        value = int(raw.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"DETECT_DYNAMIC_PROMPT_TOP_N은 정수여야 합니다: {raw!r}"
+        ) from exc
+    if value <= 0:
+        raise ValueError(
+            f"DETECT_DYNAMIC_PROMPT_TOP_N은 1 이상의 정수여야 합니다: {value}"
+        )
     return value

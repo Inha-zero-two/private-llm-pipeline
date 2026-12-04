@@ -293,7 +293,16 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
-    assert chooser._version == "0.4-detect"
+    assert chooser._version == "0.6-detect-slimbase-guidance"
+    detect_candidates = chooser._candidates[PromptIdx.DETECT.name]
+    assert len(detect_candidates) == 8
+    for candidate in detect_candidates:
+        lines = candidate.prompt.splitlines()
+        assert len(lines) == 3
+        assert lines[0].startswith("Domain guidance (")
+        assert lines[1].startswith("- ")
+        assert lines[2].startswith("- ")
+        assert '"items":[]' not in candidate.prompt.replace(" ", "")
     needs_candidates = chooser._candidates[PromptIdx.NEEDS.name]
     assert len(needs_candidates) == 29
     direct_count = 0
@@ -451,8 +460,10 @@ def test_config_dynamic_prompt_helpers(
     monkeypatch.setattr(config, "ENV_FILE", tmp_path / "missing.env")
     monkeypatch.delenv("DYNAMIC_PROMPT_ENABLED", raising=False)
     monkeypatch.delenv("DYNAMIC_PROMPT_TOP_N", raising=False)
+    monkeypatch.delenv("DETECT_DYNAMIC_PROMPT_TOP_N", raising=False)
     assert config.dynamic_prompt_enabled() is True
     assert config.dynamic_prompt_top_n() == 3
+    assert config.detect_dynamic_prompt_top_n() == 1
 
     monkeypatch.setenv("DYNAMIC_PROMPT_ENABLED", "false")
     assert config.dynamic_prompt_enabled() is False
@@ -460,6 +471,8 @@ def test_config_dynamic_prompt_helpers(
     assert config.dynamic_prompt_enabled() is True
     monkeypatch.setenv("DYNAMIC_PROMPT_TOP_N", "5")
     assert config.dynamic_prompt_top_n() == 5
+    monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_TOP_N", "2")
+    assert config.detect_dynamic_prompt_top_n() == 2
 
     monkeypatch.setenv("DYNAMIC_PROMPT_TOP_N", "0")
     with pytest.raises(ValueError):
@@ -467,3 +480,9 @@ def test_config_dynamic_prompt_helpers(
     monkeypatch.setenv("DYNAMIC_PROMPT_TOP_N", "abc")
     with pytest.raises(ValueError):
         config.dynamic_prompt_top_n()
+    monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_TOP_N", "0")
+    with pytest.raises(ValueError):
+        config.detect_dynamic_prompt_top_n()
+    monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_TOP_N", "abc")
+    with pytest.raises(ValueError):
+        config.detect_dynamic_prompt_top_n()

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from app.config import DEFAULT_DYNAMIC_TOP_N
+from app.config import DEFAULT_DETECT_DYNAMIC_TOP_N
 from app.models.enums import PromptIdx
 from app.models.errors import ErrorCode, ErrorStage, PipelineError, model_failure
 from app.models.schemas import PDId as PDId
@@ -35,7 +35,7 @@ class PDDetector:
         local_llm_runner: LocalLLMRunner | None = None,
         dynamic_prompt_chooser: DynamicPromptChooser | None = None,
         *,
-        dynamic_top_n: int = DEFAULT_DYNAMIC_TOP_N,
+        dynamic_top_n: int = DEFAULT_DETECT_DYNAMIC_TOP_N,
     ) -> None:
         """로컬 모델 실행기와 공유 동적 프롬프트 선택기 저장."""
         self._runner = local_llm_runner
