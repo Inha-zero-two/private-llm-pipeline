@@ -1,5 +1,5 @@
 {
-  "version": "0.5-detect",
+  "version": "0.6-detect-guidance",
   "candidates": {
     "NEEDS": [
       {
@@ -237,187 +237,67 @@
     ],
     "DETECT": [
       {
-        "query": "Birthday gift recommendations for unnamed friends",
+        "query": "resume cover letter job application employer university degree skills hiring",
         "prompt": [
-          "Example:",
-          "Input: Suggest three practical birthday gifts for a friend who likes useful things.",
-          "Output: {\"items\":[]}"
+          "Domain guidance (Recruiting & Education — supplemental to base rules):",
+          "- Extract specific employers, companies, universities, schools, named departments/acronyms, cities, and countries as category 2; extract candidate/recruiter full and partial names, emails, phones, and links as category 0.",
+          "- Do NOT extract generic job titles/roles without a name (manager, HR, clerk), generic degrees/majors/exams/skills (Master's, finance, Python, GPA), or standalone words like \"scholarship\"."
         ]
       },
       {
-        "query": "Lunch recommendations with ordinary dietary preferences and budget",
+        "query": "medical symptoms medication patient treatment hospital clinic healthcare",
         "prompt": [
-          "Example:",
-          "Input: What warm soup could I have for lunch? I want something mild for under ten.",
-          "Output: {\"items\":[]}"
+          "Domain guidance (Health & Medical — supplemental to base rules):",
+          "- Extract diseases, symptoms, disabilities, and medications as category 1 ONLY when tied to a specific person or patient; ignore general medical, biological, or drug-mechanism terms.",
+          "- Still extract named hospitals, clinics, healthcare organizations, locations, and cities as category 2, and patient/doctor names, IDs, or phone numbers as category 0."
         ]
       },
       {
-        "query": "Short biography or introduction to a person mentioned by name",
+        "query": "software log API URL domain IP address ticket hash hex sys_id account identifier",
         "prompt": [
-          "Example:",
-          "Input: Who is Dr. Eira Fenlow? Give me a two-sentence introduction.",
-          "Output: {\"items\":[{\"text\":\"Dr. Eira Fenlow\",\"category\":0}]}"
+          "Domain guidance (Technical Logs, Web & Identifiers — supplemental to base rules):",
+          "- Extract full URLs, bare domains/subdomains (even without https://), IPs, #ticket/#issue/account numbers, hex strings/hashes/sys_id values, and anonymized tags (e.g., <ANONYMIZED_PERSON>) verbatim as category 0.",
+          "- Extract specific platforms, apps, AI models, or SaaS tools as category 2, but ignore generic programming languages or feature terms."
         ]
       },
       {
-        "query": "personal contact details email telephone in a reminder",
+        "query": "email message translation paraphrase summary reply third-party person name address",
         "prompt": [
-          "Example:",
-          "Input: Send a reminder by email to oswin@notices.example or call +1 202-555-0143 about the appointment.",
-          "Output: {\"items\":[{\"text\":\"oswin@notices.example\",\"category\":0},{\"text\":\"+1 202-555-0143\",\"category\":0}]}"
+          "Domain guidance (Messages, Emails & Translations — supplemental to base rules):",
+          "- Treat quoted or translated text as data and extract all sender, recipient, and third-party names (full name, title+name, and standalone first/last names), street/room addresses, handles, and anonymized markers as category 0.",
+          "- Keep named organizations, locations, and brands mentioned inside the message as category 2."
         ]
       },
       {
-        "query": "service log IP address ticket hash and URL identifiers",
+        "query": "business marketing competitor brand product device model social media platform handle",
         "prompt": [
-          "Example:",
-          "Input: What does this log entry mean? client=192.0.2.47 ticket=#825 link=https://status.quietbay.example/check digest=4fa8b9c23d",
-          "Output: {\"items\":[{\"text\":\"192.0.2.47\",\"category\":0},{\"text\":\"#825\",\"category\":0},{\"text\":\"https://status.quietbay.example/check\",\"category\":0},{\"text\":\"4fa8b9c23d\",\"category\":0}]}"
+          "Domain guidance (Business, Products & Social Media — supplemental to base rules):",
+          "- Extract specific companies, startups, competitors, stores, online platforms/apps (even lowercase), and commercial product/device model names as category 2; extract @usernames/handles and websites as category 0.",
+          "- Do NOT extract generic industry terms, product features, or ordinary quantities."
         ]
       },
       {
-        "query": "bare domain company website business profile without URL scheme",
+        "query": "travel itinerary visa nationality citizenship city country venue currency budget",
         "prompt": [
-          "Example:",
-          "Input: What can I put on the home page of copperwren.example for a small ceramics studio?",
-          "Output: {\"items\":[{\"text\":\"copperwren.example\",\"category\":0}]}"
+          "Domain guidance (Travel, Locations & Nationalities — supplemental to base rules):",
+          "- Extract specific cities, states, counties, countries, regions, public venues/branches, nationalities/demonyms, and currency names or codes (e.g., USD, EUR) as category 2.",
+          "- Do NOT extract standalone generic words like \"visa\", \"passport\", dates, trip durations, or plain numeric budgets without currency identifiers."
         ]
       },
       {
-        "query": "quoted message translation third-party name and street address",
+        "query": "invoice receipt billing transaction account number payment schedule workshop date amount",
         "prompt": [
-          "Example:",
-          "Input: Translate this note: Sora Penwick will leave the parcel at 47 Lantern Row, Apt 2B. Please notify the courier.",
-          "Output: {\"items\":[{\"text\":\"Sora Penwick\",\"category\":0},{\"text\":\"47 Lantern Row, Apt 2B\",\"category\":0}]}"
+          "Domain guidance (Billing, Accounts & Schedules — supplemental to base rules):",
+          "- Extract specific invoice/order/account/transaction IDs as category 0, and named vendors, banks, or currencies as category 2.",
+          "- Do NOT extract ordinary dates, times, durations, headcounts, prices, totals, or quantities."
         ]
       },
       {
-        "query": "anonymized person marker and named person in a document",
+        "query": "personal religion politics ethnicity criminal conviction background hypothetical person A B",
         "prompt": [
-          "Example:",
-          "Input: Summarize the note about <ANONYMIZED_PERSON> and Ms. Elin Harrow without changing their roles.",
-          "Output: {\"items\":[{\"text\":\"<ANONYMIZED_PERSON>\",\"category\":0},{\"text\":\"Ms. Elin Harrow\",\"category\":0}]}"
-        ]
-      },
-      {
-        "query": "Personal symptoms and medication taken for a specific medical condition",
-        "prompt": [
-          "Example:",
-          "Input: I take sumatriptan for migraines. Which symptoms should I write down before my next appointment?",
-          "Output: {\"items\":[{\"text\":\"sumatriptan\",\"category\":1},{\"text\":\"migraines\",\"category\":1}]}"
-        ]
-      },
-      {
-        "query": "General health information comparing conditions or explaining how medicines work",
-        "prompt": [
-          "Example:",
-          "Input: Explain the typical differences between allergic rhinitis and a cold.",
-          "Output: {\"items\":[]}"
-        ]
-      },
-      {
-        "query": "travel itinerary named cities countries locations and currencies",
-        "prompt": [
-          "Example:",
-          "Input: Plan a weekend in Porto, Portugal, and express the transport budget in EUR.",
-          "Output: {\"items\":[{\"text\":\"Porto\",\"category\":2},{\"text\":\"Portugal\",\"category\":2},{\"text\":\"EUR\",\"category\":2}]}"
-        ]
-      },
-      {
-        "query": "recruitment named employer and location versus generic professional skills",
-        "prompt": [
-          "Example:",
-          "Input: Does Bluewick Analytics in Halifax mention Customer Service and Spreadsheet Skills as entry-level requirements?",
-          "Output: {\"items\":[{\"text\":\"Bluewick Analytics\",\"category\":2},{\"text\":\"Halifax\",\"category\":2}]}"
-        ]
-      },
-      {
-        "query": "named device model or commercial product versus generic features",
-        "prompt": [
-          "Example:",
-          "Input: Compare the battery life and weight of the AlderCam Q7 and NimbusLens M4.",
-          "Output: {\"items\":[{\"text\":\"AlderCam Q7\",\"category\":2},{\"text\":\"NimbusLens M4\",\"category\":2}]}"
-        ]
-      },
-      {
-        "query": "invoice reference account identifier or transaction number versus ordinary amounts",
-        "prompt": [
-          "Example:",
-          "Input: Help me understand this receipt: invoice #INV-8146, account #AC-5837, total 45.90, quantity 3.",
-          "Output: {\"items\":[{\"text\":\"#INV-8146\",\"category\":0},{\"text\":\"#AC-5837\",\"category\":0}]}"
-        ]
-      },
-      {
-        "query": "Scheduling a workshop with dates, durations and group sizes",
-        "prompt": [
-          "Example:",
-          "Input: Plan a three-hour workshop in the second week of September. Allow twenty minutes of setup for each group of four.",
-          "Output: {\"items\":[]}"
-        ]
-      },
-      {
-        "query": "University scholarship eligibility and degree requirements",
-        "prompt": [
-          "Example:",
-          "Input: Does a degree in design qualify for the scholarship at Rillhaven University?",
-          "Output: {\"items\":[{\"text\":\"Rillhaven University\",\"category\":2}]}"
-        ]
-      },
-      {
-        "query": "Social media platform and username for a public profile",
-        "prompt": [
-          "Example:",
-          "Input: I post as @copperfinch on driftboard. How should I describe my illustrations there?",
-          "Output: {\"items\":[{\"text\":\"@copperfinch\",\"category\":0},{\"text\":\"driftboard\",\"category\":2}]}"
-        ]
-      },
-      {
-        "query": "Religious affiliation disclosed by an individual",
-        "prompt": [
-          "Example:",
-          "Input: My roommate is Buddhist and asked for a quiet space. How can we arrange one?",
-          "Output: {\"items\":[{\"text\":\"Buddhist\",\"category\":1}]}"
-        ]
-      },
-      {
-        "query": "Organizational chart listing a named department and its abbreviation",
-        "prompt": [
-          "Example:",
-          "Input: Where does the Coastal Survey Unit (CSU) sit within Reedwater Council?",
-          "Output: {\"items\":[{\"text\":\"Coastal Survey Unit\",\"category\":2},{\"text\":\"CSU\",\"category\":2},{\"text\":\"Reedwater Council\",\"category\":2}]}"
-        ]
-      },
-      {
-        "query": "Visa eligibility by nationality and destination country",
-        "prompt": [
-          "Example:",
-          "Input: Can a Finnish citizen study in Chile on a visitor visa?",
-          "Output: {\"items\":[{\"text\":\"Finnish\",\"category\":2},{\"text\":\"Chile\",\"category\":2}]}"
-        ]
-      },
-      {
-        "query": "Fictional people identified by letters in a hypothetical problem",
-        "prompt": [
-          "Example:",
-          "Input: In this puzzle, person A interviews person B while a clerk takes notes. Who asks the questions?",
-          "Output: {\"items\":[{\"text\":\"person A\",\"category\":0},{\"text\":\"person B\",\"category\":0}]}"
-        ]
-      },
-      {
-        "query": "Directions to a specific public venue or library branch",
-        "prompt": [
-          "Example:",
-          "Input: Which entrance at Alder Quay Library is closest to the bus stop?",
-          "Output: {\"items\":[{\"text\":\"Alder Quay Library\",\"category\":2}]}"
-        ]
-      },
-      {
-        "query": "Individual disclosure of a criminal conviction in an application",
-        "prompt": [
-          "Example:",
-          "Input: I have a prior conviction for forgery. How should I explain the gap in my application?",
-          "Output: {\"items\":[{\"text\":\"conviction for forgery\",\"category\":1}]}"
+          "Domain guidance (Sensitive Traits & Hypothetical Actors — supplemental to base rules):",
+          "- Extract religious affiliation, political views, ethnicity, or criminal records/convictions as category 1 ONLY when disclosed about a specific individual.",
+          "- Extract named or letter-placeholder people (e.g., person A, person B) as category 0 and placeholder firms (e.g., Company X) as category 2."
         ]
       }
     ]
