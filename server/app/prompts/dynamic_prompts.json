@@ -1,5 +1,5 @@
 {
-  "version": "0.9-detect-v5-8cards-iter3",
+  "version": "0.9-detect-v5-8cards-iter4",
   "candidates": {
     "NEEDS": [
       {
@@ -256,8 +256,8 @@
         "query": "resume cover letter job interview salary negotiation scholarship essay exam score GPA university",
         "prompt": [
           "Domain guidance (Career, Resume & Education):",
-          "- INCLUDE: Keep named employers, organizations, departments/acronyms, schools, domains/URLs, places, school years/grades/academic status (e.g., 1st grade, combined PhD), and concrete test scores/GPAs (digits+unit).",
-          "- SKIP: Do NOT extract employment/study date ranges (e.g., 2020-2021), standalone majors/subjects, exam names without scores, or generic skills/unnamed job roles."
+          "- INCLUDE: Keep named employers, organizations, departments/acronyms, schools, domains/URLs, places, concrete test scores/GPAs (digits+unit), and specific academic status.",
+          "- SKIP: Do NOT extract employment/study date ranges (e.g., 2020-2021), standalone majors/subjects, exam names without scores, or generic skills/job duties."
         ]
       },
       {
@@ -277,18 +277,18 @@
         ]
       },
       {
-        "query": "lease deposit dispute dismissal unpaid wages criminal record lawsuit visa immigration nationality",
+        "query": "criminal record conviction lawsuit lease deposit dispute visa immigration nationality citizenship",
         "prompt": [
           "Domain guidance (Legal, Visa & Public Admin):",
-          "- INCLUDE: Keep personal criminal/legal records and ethnic/origin disclosures as category 1, and named parties, addresses, deposits, visa types, and countries as category 0/2.",
-          "- SKIP: Do NOT extract generic labor/legal issue topics (unpaid wages, dismissal notice, traffic violation, school bullying), generic statutory/procedure terms, or standalone words like \"visa\" or \"contract\"."
+          "- INCLUDE: Keep personal criminal convictions/records and ethnic/origin disclosures as category 1, and named parties, addresses, deposit amounts, visa types, and countries as category 0/2.",
+          "- SKIP: Do NOT extract general legal or workplace issue names, statutory/procedure terms, or standalone words like \"visa\" or \"contract\"."
         ]
       },
       {
-        "query": "family parent child age marriage divorce separation hobby club travel itinerary personal religion church",
+        "query": "family parent age marriage divorce separation hobby club travel itinerary personal religion church",
         "prompt": [
           "Domain guidance (Personal Life, Family & Religion):",
-          "- INCLUDE: Keep every person's age (even next to a kinship word—omit only the kinship word), marital status (divorced/separated/widowed), personal hobby clubs/groups (category 2), and religious roles/affiliations (category 1).",
+          "- INCLUDE: Keep all base entities plus every person's age (even next to a kinship word—omit only the kinship word), marital status (divorced/separated/widowed), personal hobby clubs/groups (category 2), and religious roles/affiliations (category 1).",
           "- SKIP: Do NOT extract bare kinship words (mother, daughter, son), generic household phrases (dual-income couple), general travel tips, or standalone words like \"religion\" or \"marriage\"."
         ]
       },
