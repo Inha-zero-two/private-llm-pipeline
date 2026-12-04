@@ -293,9 +293,9 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
-    assert chooser._version == "0.9-detect-gated-never9"
+    assert chooser._version == "0.9-detect-gated-clean8"
     detect_candidates = chooser._candidates[PromptIdx.DETECT.name]
-    assert len(detect_candidates) == 9
+    assert len(detect_candidates) == 8
     for candidate in detect_candidates:
         lines = candidate.prompt.splitlines()
         assert len(lines) == 3
