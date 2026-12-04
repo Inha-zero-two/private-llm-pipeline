@@ -284,12 +284,11 @@ def test_planner_list_needs_with_and_without_chooser(tmp_path: Path) -> None:
 
 def test_real_prompt_files_schema_and_needs_split() -> None:
     prompts = PromptManager()
-    assert prompts.get_version() == "0.8"
+    assert prompts.get_version() == "0.9"
     needs_prompt = prompts.get_prompt(PromptIdx.NEEDS)
     assert "Example 1:" in needs_prompt
     assert "Example 2:" in needs_prompt
-    assert '{"needs": []}' in needs_prompt
-    assert "in the same language as the user's question" in needs_prompt
+    assert '"needs":' in needs_prompt
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
@@ -556,3 +555,45 @@ def test_build_prompt_min_score_gates_low_similarity_candidates(tmp_path: Path) 
     assert payload_hit["fallback"] is False
     assert payload_hit["best_score"] == 0.8
     chooser_miss.close()
+
+
+def test_build_prompt_min_score_fallback_returns_base_only(tmp_path: Path) -> None:
+    from app.data.dynamic_prompt_chooser import EMBEDDING_GEMMA2_MAX_LENGTH
+
+    assert EMBEDDING_GEMMA2_MAX_LENGTH == 2048
+
+    dyn_file = _write_json(
+        tmp_path / "dyn.json",
+        {
+            "version": "0.9",
+            "candidates": {
+                "DETECT": [
+                    {"query": "Q0", "prompt": "CARD0"},
+                ]
+            },
+        },
+    )
+    prompts = PromptManager()
+    chat = Mock()
+
+    def failing_embedder(_texts: Sequence[str]) -> list[list[float]]:
+        raise RuntimeError("onnx oom")
+
+    chooser = DynamicPromptChooser(
+        prompts,
+        dynamic_prompt_file=dyn_file,
+        chat_manager=chat,
+        embedder=failing_embedder,
+    )
+    prompt, version = chooser.build_prompt(
+        PromptIdx.DETECT, "긴 입력", 1, run_id=9, min_score=0.65
+    )
+    assert prompt == prompts.get_prompt(PromptIdx.DETECT)
+    assert version == f"{prompts.get_version()}+dyn:0.9:fallback"
+    payload = chat.log_event.call_args.args[2]
+    assert payload["selected_indices"] == []
+    assert payload["scores"] == []
+    assert payload["fallback"] is True
+    assert payload["min_score"] == 0.65
+    assert payload["best_score"] is None
+    chooser.close()

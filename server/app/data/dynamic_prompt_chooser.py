@@ -29,7 +29,7 @@ DEFAULT_DYNAMIC_PROMPT_FILE = (
 MAX_VECTOR_CACHE_SIZE = 1024
 EMBEDDING_GEMMA2_QUERY_PREFIX = "task: search result | query: "
 EMBEDDING_GEMMA2_DOC_PREFIX = "title: none | text: "
-EMBEDDING_GEMMA2_MAX_LENGTH = 8192
+EMBEDDING_GEMMA2_MAX_LENGTH = 2048
 
 Embedder = Callable[[Sequence[str]], Sequence[Sequence[float]]]
 
@@ -230,17 +230,26 @@ class DynamicPromptChooser:
                 )
         except Exception as exc:
             log.warning(
-                "[DynamicPromptChooser] 동적 선택 실패(%s), 기본 후보로 폴백: %s",
+                "[DynamicPromptChooser] 동적 선택 실패(%s), 폴백 적용: %s",
                 stage.name,
                 exc,
             )
             fallback = True
-            selected_indices = list(range(min(top_n, len(stage_candidates))))
+            selected_indices = (
+                []
+                if min_score is not None
+                else list(range(min(top_n, len(stage_candidates))))
+            )
             scores = []
 
         selected_prompts = [stage_candidates[i].prompt for i in selected_indices]
         elapsed_ms = round((monotonic() - started) * 1000, 2)
         if not selected_prompts:
+            version_out = (
+                f"{base_version}+dyn:{self._version}:fallback"
+                if fallback
+                else base_version
+            )
             self._log_selection(
                 run_id=run_id,
                 stage=stage,
@@ -249,11 +258,11 @@ class DynamicPromptChooser:
                 selected_indices=[],
                 scores=[],
                 elapsed_ms=elapsed_ms,
-                fallback=False,
+                fallback=fallback,
                 min_score=min_score,
                 best_score=best_score,
             )
-            return base_prompt, base_version
+            return base_prompt, version_out
 
         composed_prompt = f"{base_prompt}\n\n" + "\n\n".join(selected_prompts)
         suffix = ":fallback" if fallback else ""
