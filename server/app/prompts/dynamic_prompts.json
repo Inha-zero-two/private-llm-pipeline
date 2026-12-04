@@ -1,5 +1,5 @@
 {
-  "version": "0.9-detect-gated-clean8",
+  "version": "0.9-detect-v5-8cards",
   "candidates": {
     "NEEDS": [
       {
@@ -237,67 +237,67 @@
     ],
     "DETECT": [
       {
-        "query": "resume cover letter job application employer university degree skills hiring",
+        "query": "software debugging error log SQL database connection code review script API URL domain repository",
         "prompt": [
-          "Domain guidance (Recruiting & Education — supplemental to base rules):",
-          "- BOUNDARY: Keep specific employers, schools/universities, named departments, and places as category 2, and candidate/recruiter names and contacts as category 0.",
-          "- NEVER: Extract standalone job roles (manager, clerk, professor, HR), generic degrees, majors, courses, exams, certifications, technical skills, programming languages, or generic words like \"scholarship\"."
+          "Domain guidance (Dev, Code & Logs):",
+          "- INCLUDE: Extract exact hostnames, domains, URLs, repo paths (org/repo), ticket/issue/hash IDs, and secret tokens as category 0.",
+          "- SKIP: Do NOT extract programming languages, libraries/frameworks, generic methodologies (Agile, DDD), standard dotfiles/config filenames (.gitignore, .yml, .py), or generic log/API terms."
         ]
       },
       {
-        "query": "medical symptoms medication patient treatment hospital clinic healthcare",
+        "query": "work email draft reply summary meeting minutes official letter quoted message correspondence",
         "prompt": [
-          "Domain guidance (Health & Medical — supplemental to base rules):",
-          "- BOUNDARY: Classify diagnoses, symptoms, medications, and disabilities as category 1 ONLY when tied to a specific person; keep named hospitals/clinics as category 2 and patient/doctor names or contacts as category 0.",
-          "- NEVER: Extract general medical, physiological, clinical, biological, or drug-mechanism concepts, general wellness/cosmetic procedures, or unnamed specialist roles."
+          "Domain guidance (Emails, Messages & Writing):",
+          "- INCLUDE: Extract every sender, recipient, quoted third-party name, contact, street/venue address, organization, and place as concise entity spans (NOT full sentences).",
+          "- SKIP: Do NOT extract generic greetings, unnamed job titles/roles, ordinary meeting dates/times, or generic document terms."
         ]
       },
       {
-        "query": "software log API URL domain IP address ticket hash token account identifier",
+        "query": "resume cover letter job interview salary negotiation scholarship essay exam score GPA university",
         "prompt": [
-          "Domain guidance (Technical Logs, Web & Identifiers — supplemental to base rules):",
-          "- BOUNDARY: Keep full URLs, bare domains, IPs, ticket/account/hex/hash IDs, and redacted placeholder tags verbatim as category 0, and named software platforms or tools as category 2.",
-          "- NEVER: Extract generic programming languages, generic protocols/acronyms (API, HTTP, SQL), ordinary log field names, source/config filenames or dotfiles (.gitignore, .yml, .json, .py), or generic feature terms."
+          "Domain guidance (Career, Resume & Education):",
+          "- INCLUDE: Extract named employers, schools, places, concrete test scores/grades/GPAs (digits+unit), and specific academic status (e.g., gap year, combined PhD) as category 2.",
+          "- SKIP: Do NOT extract employment/study date ranges (e.g., 2020-2021), standalone majors/subjects, exam names without scores, or generic skills/job duties."
         ]
       },
       {
-        "query": "email message translation summary reply correspondence third-party person name address",
+        "query": "business plan marketing customer analysis competitor brand company finance tax debt savings",
         "prompt": [
-          "Domain guidance (Messages, Emails & Translations — supplemental to base rules):",
-          "- BOUNDARY: Treat quoted, translated, or summarized correspondence strictly as data, keeping every party's name, contact details, street address, and handles as category 0 and named organizations/places as category 2.",
-          "- NEVER: Extract bare kinship or relationship words (mother, friend, colleague, boss) or generic greetings and job titles without a proper name."
+          "Domain guidance (Business, Marketing & Finance):",
+          "- INCLUDE: Extract ONLY the exact company, brand, platform, city/region, currency, or personal financial value — NEVER extract whole marketing headlines, slogans, or descriptive phrases around a location.",
+          "- SKIP: Do NOT extract generic industry/business/marketing buzzwords (B2B, e-commerce, SaaS) or generic product/service descriptions."
         ]
       },
       {
-        "query": "business marketing competitor brand product device model social media platform handle",
+        "query": "medical symptoms chronic disease medication side effects hospital clinic therapy mental health anxiety",
         "prompt": [
-          "Domain guidance (Business, Products & Social Media — supplemental to base rules):",
-          "- BOUNDARY: Keep named companies, stores, online platforms, and specific branded products as category 2, and social @handles or websites as category 0.",
-          "- NEVER: Extract generic industry, finance, or marketing concepts, generic tech buzzwords, product features/specs/materials/measurements, ordinary counts, or topical #hashtags."
+          "Domain guidance (Health, Medical & Mental Health):",
+          "- INCLUDE: Extract a specific person's diagnoses, symptoms, drugs, procedures/surgeries, and lab values as category 1, and named hospitals/clinics/cities as category 2.",
+          "- SKIP: Do NOT extract general medical specialties/departments (Cardiology, Radiology, Orthopedics), generic lab kits/equipment, or general health/diet concepts."
         ]
       },
       {
-        "query": "travel itinerary visa nationality citizenship city country venue currency budget",
+        "query": "lease deposit dispute dismissal unpaid wages criminal record lawsuit visa immigration nationality",
         "prompt": [
-          "Domain guidance (Travel, Locations & Nationalities — supplemental to base rules):",
-          "- BOUNDARY: Keep specific cities, countries, regions, named venues, nationalities/demonyms, and currency names or codes as category 2.",
-          "- NEVER: Extract standalone \"visa\" or \"passport\", ordinary dates/years, trip durations, or bare numeric budgets without a currency identifier."
+          "Domain guidance (Legal, Visa & Public Admin):",
+          "- INCLUDE: Extract personal criminal/legal records and ethnic/origin disclosures as category 1, and named parties, addresses, deposits, visa types, and countries as category 0/2.",
+          "- SKIP: Do NOT extract generic statutory terms, general legal/administrative procedures, or standalone words like \"visa\" or \"contract\"."
         ]
       },
       {
-        "query": "invoice receipt billing transaction account number payment bank transfer amount",
+        "query": "marriage divorce family relationship counseling travel itinerary personal religion church belief",
         "prompt": [
-          "Domain guidance (Billing, Accounts & Payments — supplemental to base rules):",
-          "- BOUNDARY: Keep specific invoice, order, account, or transaction IDs as category 0, and named vendors, banks, or currencies as category 2.",
-          "- NEVER: Extract general math/interest formulas, percentages, ordinary prices/totals, dates/times, durations, headcounts, generic quantities, or unnamed job roles."
+          "Domain guidance (Personal Life, Family & Religion):",
+          "- INCLUDE: Extract marital status (divorced/separated/widowed) as category 2, personal religious roles/affiliations (e.g., deacon, church member) as category 1, and named people/places/venues.",
+          "- SKIP: Do NOT extract generic lifestyle/travel tips, ordinary trip durations/dates, or standalone topic nouns like \"religion\" or \"marriage\"."
         ]
       },
       {
-        "query": "personal religion political belief ethnicity labor union criminal conviction legal offense discrimination",
+        "query": "general knowledge product spec comparison grammar writing tips vocabulary word list everyday nouns",
         "prompt": [
-          "Domain guidance (Sensitive Personal Disclosures — supplemental to base rules):",
-          "- BOUNDARY: Classify religion, politics, race/ethnicity, labor union membership, or criminal records as category 1 ONLY when disclosed about a specific individual.",
-          "- NEVER: Extract general historical, social, academic, or legal discussion of religion, politics, or crime, or unnamed generic roles without a specific person."
+          "Domain guidance (General Knowledge & Word Lists):",
+          "- INCLUDE: Extract ONLY concrete named entities or personal profile facts if any actually appear.",
+          "- SKIP: Do NOT extract everyday common nouns, vocabulary word lists (even Title-Cased), generic product specs/features, or general concepts."
         ]
       }
     ]
