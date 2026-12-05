@@ -1,5 +1,5 @@
 {
-  "version": "0.9-detect-v5-recall8",
+  "version": "0.9-recall1-dyn8",
   "candidates": {
     "NEEDS": [
       {
@@ -237,10 +237,10 @@
     ],
     "DETECT": [
       {
-        "query": "software debugging error log SQL database API URL link github repository issue ticket hash token",
+        "query": "software debugging error log SQL database API URL link github repository issue ticket hash token AI model",
         "prompt": [
           "Domain guidance (Dev, Code, URLs & Logs):",
-          "- CHECK: Extract every complete URL verbatim (including https://, full path, query params, and #anchor — NEVER shorten to bare domain), bare domains, repo paths (org/repo), issue/PR #numbers (#100), ticket/hex/hash IDs, and secret tokens.",
+          "- CHECK: Extract EVERY complete URL verbatim (including https://, full path, query params, and #anchor — NEVER shorten to bare domain), bare domains, repo paths (org/repo), issue/PR #numbers (#100), ticket/hex/hash IDs, and secret tokens.",
           "- SPAN: Also extract every mentioned software platform, AI model/company, cloud service, or technical team name verbatim as category 2."
         ]
       },
@@ -248,56 +248,56 @@
         "query": "email message draft reply summary quoted correspondence letter address street venue contact person",
         "prompt": [
           "Domain guidance (Emails, Messages & Street Venues):",
-          "- CHECK: Extract EVERY mentioned person (full name with honorific/title like Prof./Dr./Mr./Ms., first names, rare names), email/phone, street address, named venue/building/shopping centre, and social handle.",
-          "- SPAN: Keep paired entity spans intact (e.g., Title + Full Name, Street + City, Named Venue) and keep all organizations, teams, and places verbatim even inside quotes or translations."
+          "- CHECK: Extract EVERY mentioned person (full name with honorific/title like Prof./Dr./Mr./Ms., first names, uncommon/foreign names), email/phone, street address, named venue/building/shopping centre, and social handle.",
+          "- SPAN: Keep paired entity spans intact (Title + Full Name, Street + City, Named Venue + City, Org + Team) and keep all organizations and places verbatim even inside quotes or translations."
         ]
       },
       {
-        "query": "resume CV cover letter job application interview salary university school degree scholarship GPA exam score",
+        "query": "resume CV cover letter job application interview salary university school degree scholarship GPA exam grade rank",
         "prompt": [
           "Domain guidance (Career, Resume & Education):",
-          "- CHECK: Extract EVERY employer/company (full legal name with Ltd/LLC/Company/NGO and attached city/location), school/university (with city/country), department/acronym, person-tied job rank/status (intern, junior), school year/academic status (1st grade, gap year, combined PhD), and concrete test score/GPA/rank.",
-          "- SPAN: Keep exact full organization/university spans (including suffix, acronym, or attached location like \"Company Ltd - City\" or \"University, Country\"), plus every nationality, city, country, and contact detail."
+          "- CHECK: Extract EVERY employer/company (full legal name with Ltd/LLC/Company/NGO and attached city/country), school/university (incl. abbreviated names and attached city/country), department/acronym, employment status/rank (intern, entry-level, contract, homemaker, junior/manager), academic status (grade level, on leave, delayed graduation, combined degree), and concrete GPA/exam grade/class rank.",
+          "- SPAN: NEVER split attached org/school spans — keep full spans intact (e.g., \"Company Private Limited – City, Country\", \"University, City\", \"Org (ACR)\"), plus every nationality, city, country, and contact detail."
         ]
       },
       {
-        "query": "business company brand store platform ecommerce marketing competitor finance currency tax salary debt",
+        "query": "business company brand store platform ecommerce marketing competitor finance currency tax salary debt scam review",
         "prompt": [
           "Domain guidance (Business, Brands & Corporate Finance):",
-          "- CHECK: Extract EVERY company, brand, store, subsidiary, team name (e.g., \"... Team\"), online platform, app, currency name/code (e.g., Canadian dollars (CAD)), nationality, city/country, and personal financial figure (salary, rent, deposit, debt, tax).",
+          "- CHECK: Extract EVERY company, brand, store, subsidiary, team name (e.g., \"... Team\"), online platform, app, currency+code (e.g., Canadian dollars (CAD)), nationality, city/country, and personal financial figure (salary, rent, deposit, debt, tax).",
           "- SPAN: Keep full URLs verbatim (never strip paths), keep full company/brand/subsidiary names including legal suffixes or parenthesized acronyms, and keep \"City, Country/State\" pairs intact."
         ]
       },
       {
-        "query": "medical symptoms disease diagnosis medication drug treatment hospital clinic patient healthcare lab mental health",
+        "query": "medical symptoms disease diagnosis medication drug treatment hospital clinic patient healthcare lab mental health transcription",
         "prompt": [
           "Domain guidance (Health, Medical & Clinical):",
-          "- CHECK: Extract EVERY person-tied diagnosis, symptom, medication, treatment/procedure, disability/aid, and lab value as category 1, PLUS every named hospital, clinic, lab/manufacturer, city/region/country, and person name/age.",
-          "- SPAN: Never return an empty list if a specific city, region, country, hospital, company, or personal age/condition appears anywhere in a health or clinical text."
+          "- CHECK: Extract EVERY person-tied diagnosis, symptom, medication, treatment/procedure, disability/aid, and lab value as category 1, PLUS every named hospital, clinic, employer/manufacturer (with attached city/country), city/region/country, and person name/age.",
+          "- SPAN: Keep full \"Org – City, Country\" and \"City, State/Country\" spans intact; never return [] when any place, org, or personal condition/age appears."
         ]
       },
       {
-        "query": "criminal record conviction fine lawsuit lease deposit dispute labor union visa immigration nationality citizenship",
+        "query": "criminal record conviction fine lawsuit lease deposit dispute labor union visa immigration nationality citizenship refugee origin",
         "prompt": [
           "Domain guidance (Legal, Crime, Unions & Visa):",
-          "- CHECK: Extract EVERY personal criminal/legal record, offense, fine/sentence, labor union affiliation, ethnic/origin disclosure (category 1), and every named party, address, deposit amount, visa subclass/type, nationality, and country (category 0/2).",
-          "- SPAN: Keep full organization, embassy, court, and location names verbatim along with every mentioned person's name and age."
+          "- CHECK: Extract EVERY personal criminal/legal record, offense, fine/sentence, labor union affiliation, ethnic/origin/refugee/multicultural background (category 1), and every named party, address, deposit amount, visa subclass/type, nationality, and country (category 0/2).",
+          "- SPAN: Keep full organization, embassy, court, and \"City, Country\" spans verbatim along with every mentioned person's name and age."
         ]
       },
       {
-        "query": "family parent age marriage divorce separation widowed hobby club group personal religion church belief",
+        "query": "family parent child son daughter age marriage divorce separation widowed hobby club choir group personal religion church belief politics",
         "prompt": [
           "Domain guidance (Family, Personal Profile & Religion):",
-          "- CHECK: Extract EVERY person's age (even directly next to a kinship word—omit only the kinship word, NEVER drop the age!), marital status (divorced/separated/widowed), personal hobby clubs/activity groups (category 2), and religious roles/affiliations (category 1).",
+          "- CHECK: Extract EVERY person's age (even directly next to a kinship word—omit ONLY the kinship word, NEVER drop the age!), marital status (divorced/separated/widowed), personal hobby clubs/choirs/activity groups (category 2), and religious or political affiliations (category 1).",
           "- SPAN: Also extract every named person, school, workplace, city, venue, or demographic attribute mentioned about the user or any family member."
         ]
       },
       {
-        "query": "tell me about company brand organization platform city region country location overview facts guide",
+        "query": "home price city area country region location company brand store platform ad agency review scam facts overview guide list",
         "prompt": [
           "Domain guidance (Short Entity, Brand & Location Lookup):",
-          "- CHECK: Even on a short general question with NO person named, ALWAYS extract EVERY proper company, brand, store, platform, software/org acronym, city, state, region, country, or nationality mentioned.",
-          "- SPAN: Keep exact full entity names and \"City, Country/State\" pairs verbatim (never skip a proper name or place just because the question is brief or informational)."
+          "- CHECK: Even on a short general question, lookup, or list with NO person named, ALWAYS extract EVERY proper company, brand, store, platform, software/org acronym, city, state, region, country, or nationality mentioned.",
+          "- SPAN: Keep exact full entity names and \"City, Country/State\" pairs verbatim (never return [] when any proper name, brand, org, or place appears)."
         ]
       }
     ]

@@ -284,7 +284,7 @@ def test_planner_list_needs_with_and_without_chooser(tmp_path: Path) -> None:
 
 def test_real_prompt_files_schema_and_needs_split() -> None:
     prompts = PromptManager()
-    assert prompts.get_version() == "0.9"
+    assert prompts.get_version() == "0.9-recall1"
     needs_prompt = prompts.get_prompt(PromptIdx.NEEDS)
     assert "Example 1:" in needs_prompt
     assert "Example 2:" in needs_prompt
@@ -292,7 +292,7 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
-    assert chooser._version == "0.9-detect-v5-recall8"
+    assert chooser._version == "0.9-recall1-dyn8"
     detect_candidates = chooser._candidates[PromptIdx.DETECT.name]
     assert len(detect_candidates) == 8
     for candidate in detect_candidates:
