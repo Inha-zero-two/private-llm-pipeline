@@ -292,7 +292,7 @@ def test_real_prompt_files_schema_and_needs_split() -> None:
 
     chooser = DynamicPromptChooser(prompts)
     assert chooser.load_candidates() is True
-    assert chooser._version == "0.9-detect-v5-8cards-gate068"
+    assert chooser._version == "0.9-detect-v5-recall8"
     detect_candidates = chooser._candidates[PromptIdx.DETECT.name]
     assert len(detect_candidates) == 8
     for candidate in detect_candidates:
@@ -464,7 +464,7 @@ def test_config_dynamic_prompt_helpers(
     assert config.dynamic_prompt_enabled() is True
     assert config.dynamic_prompt_top_n() == 3
     assert config.detect_dynamic_prompt_top_n() == 1
-    assert config.detect_dynamic_prompt_min_score() == 0.68
+    assert config.detect_dynamic_prompt_min_score() == 0.65
 
     monkeypatch.setenv("DYNAMIC_PROMPT_ENABLED", "false")
     assert config.dynamic_prompt_enabled() is False

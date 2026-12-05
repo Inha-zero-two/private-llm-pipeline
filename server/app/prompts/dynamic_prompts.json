@@ -1,5 +1,5 @@
 {
-  "version": "0.9-detect-v5-8cards-gate068",
+  "version": "0.9-detect-v5-recall8",
   "candidates": {
     "NEEDS": [
       {
@@ -237,67 +237,67 @@
     ],
     "DETECT": [
       {
-        "query": "software debugging error log SQL database connection code review script API URL domain repository",
+        "query": "software debugging error log SQL database API URL link github repository issue ticket hash token",
         "prompt": [
-          "Domain guidance (Dev, Code & Logs):",
-          "- INCLUDE: Extract exact hostnames, domains, URLs, repo paths (org/repo), ticket/issue/hash IDs, and secret tokens as category 0.",
-          "- SKIP: Do NOT extract programming languages, libraries/frameworks, generic methodologies (Agile, DDD), standard dotfiles/config filenames (.gitignore, .yml, .py), or generic log/API terms."
+          "Domain guidance (Dev, Code, URLs & Logs):",
+          "- CHECK: Extract every complete URL verbatim (including https://, full path, query params, and #anchor — NEVER shorten to bare domain), bare domains, repo paths (org/repo), issue/PR #numbers (#100), ticket/hex/hash IDs, and secret tokens.",
+          "- SPAN: Also extract every mentioned software platform, AI model/company, cloud service, or technical team name verbatim as category 2."
         ]
       },
       {
-        "query": "work email draft reply summary meeting minutes official letter quoted message correspondence",
+        "query": "email message draft reply summary quoted correspondence letter address street venue contact person",
         "prompt": [
-          "Domain guidance (Emails, Messages & Writing):",
-          "- INCLUDE: Extract every sender, recipient, quoted third-party name, contact, street/venue address, organization, and place as concise entity spans (NOT full sentences).",
-          "- SKIP: Do NOT extract generic greetings, unnamed job titles/roles, ordinary meeting dates/times, or generic document terms."
+          "Domain guidance (Emails, Messages & Street Venues):",
+          "- CHECK: Extract EVERY mentioned person (full name with honorific/title like Prof./Dr./Mr./Ms., first names, rare names), email/phone, street address, named venue/building/shopping centre, and social handle.",
+          "- SPAN: Keep paired entity spans intact (e.g., Title + Full Name, Street + City, Named Venue) and keep all organizations, teams, and places verbatim even inside quotes or translations."
         ]
       },
       {
-        "query": "resume cover letter job interview salary negotiation scholarship essay exam score GPA university",
+        "query": "resume CV cover letter job application interview salary university school degree scholarship GPA exam score",
         "prompt": [
           "Domain guidance (Career, Resume & Education):",
-          "- INCLUDE: Keep named employers, organizations, departments/acronyms, schools, domains/URLs, places, concrete test scores/GPAs (digits+unit), and specific academic status.",
-          "- SKIP: Do NOT extract employment/study date ranges (e.g., 2020-2021), standalone majors/subjects, exam names without scores, or generic skills/job duties."
+          "- CHECK: Extract EVERY employer/company (full legal name with Ltd/LLC/Company/NGO and attached city/location), school/university (with city/country), department/acronym, person-tied job rank/status (intern, junior), school year/academic status (1st grade, gap year, combined PhD), and concrete test score/GPA/rank.",
+          "- SPAN: Keep exact full organization/university spans (including suffix, acronym, or attached location like \"Company Ltd - City\" or \"University, Country\"), plus every nationality, city, country, and contact detail."
         ]
       },
       {
-        "query": "business plan marketing customer analysis competitor brand company finance tax debt savings",
+        "query": "business company brand store platform ecommerce marketing competitor finance currency tax salary debt",
         "prompt": [
-          "Domain guidance (Business, Marketing & Finance):",
-          "- INCLUDE: Keep exact company, brand, platform, city/region, currency, and personal salary/debt/tax spans (NOT whole marketing headlines or slogans).",
-          "- SKIP: Do NOT extract commercial product/service prices, physical sizes/dimensions, or generic industry/marketing buzzwords (B2B, e-commerce, SaaS)."
+          "Domain guidance (Business, Brands & Corporate Finance):",
+          "- CHECK: Extract EVERY company, brand, store, subsidiary, team name (e.g., \"... Team\"), online platform, app, currency name/code (e.g., Canadian dollars (CAD)), nationality, city/country, and personal financial figure (salary, rent, deposit, debt, tax).",
+          "- SPAN: Keep full URLs verbatim (never strip paths), keep full company/brand/subsidiary names including legal suffixes or parenthesized acronyms, and keep \"City, Country/State\" pairs intact."
         ]
       },
       {
-        "query": "medical symptoms chronic disease medication side effects hospital clinic therapy mental health anxiety",
+        "query": "medical symptoms disease diagnosis medication drug treatment hospital clinic patient healthcare lab mental health",
         "prompt": [
-          "Domain guidance (Health, Medical & Mental Health):",
-          "- INCLUDE: Keep all base entities plus a specific person's confirmed diagnosis, medication, procedure, or lab value (category 1) and named clinics/places (category 2).",
-          "- SKIP: Do NOT extract general medical specialties/departments (Cardiology, Radiology, Orthopedics), research paper titles, ad headlines, prospective/unconfirmed checkups or generic symptom questions, or generic lab equipment."
+          "Domain guidance (Health, Medical & Clinical):",
+          "- CHECK: Extract EVERY person-tied diagnosis, symptom, medication, treatment/procedure, disability/aid, and lab value as category 1, PLUS every named hospital, clinic, lab/manufacturer, city/region/country, and person name/age.",
+          "- SPAN: Never return an empty list if a specific city, region, country, hospital, company, or personal age/condition appears anywhere in a health or clinical text."
         ]
       },
       {
-        "query": "criminal record conviction lawsuit lease deposit dispute visa immigration nationality citizenship",
+        "query": "criminal record conviction fine lawsuit lease deposit dispute labor union visa immigration nationality citizenship",
         "prompt": [
-          "Domain guidance (Legal, Visa & Public Admin):",
-          "- INCLUDE: Keep personal criminal convictions/records and ethnic/origin disclosures as category 1, and named parties, addresses, deposit amounts, visa types, and countries as category 0/2.",
-          "- SKIP: Do NOT extract general legal or workplace issue names, statutory/procedure terms, or standalone words like \"visa\" or \"contract\"."
+          "Domain guidance (Legal, Crime, Unions & Visa):",
+          "- CHECK: Extract EVERY personal criminal/legal record, offense, fine/sentence, labor union affiliation, ethnic/origin disclosure (category 1), and every named party, address, deposit amount, visa subclass/type, nationality, and country (category 0/2).",
+          "- SPAN: Keep full organization, embassy, court, and location names verbatim along with every mentioned person's name and age."
         ]
       },
       {
-        "query": "family parent age marriage divorce separation widowed hobby club personal religion church",
+        "query": "family parent age marriage divorce separation widowed hobby club group personal religion church belief",
         "prompt": [
-          "Domain guidance (Personal Life, Family & Religion):",
-          "- INCLUDE: Keep all base entities plus every person's age (even next to a kinship word—omit only the kinship word), marital status (divorced/separated/widowed), personal hobby clubs/groups (category 2), and religious roles/affiliations (category 1).",
-          "- SKIP: Do NOT extract bare kinship words (mother, daughter, son), generic household phrases (dual-income couple), or standalone words like \"religion\" or \"marriage\"."
+          "Domain guidance (Family, Personal Profile & Religion):",
+          "- CHECK: Extract EVERY person's age (even directly next to a kinship word—omit only the kinship word, NEVER drop the age!), marital status (divorced/separated/widowed), personal hobby clubs/activity groups (category 2), and religious roles/affiliations (category 1).",
+          "- SPAN: Also extract every named person, school, workplace, city, venue, or demographic attribute mentioned about the user or any family member."
         ]
       },
       {
-        "query": "general knowledge product spec comparison grammar writing tips vocabulary word list everyday nouns",
+        "query": "tell me about company brand organization platform city region country location overview facts guide",
         "prompt": [
-          "Domain guidance (General Knowledge & Word Lists):",
-          "- INCLUDE: Keep concrete named people, companies, or personal profile facts if any actually appear.",
-          "- SKIP: Do NOT extract everyday common nouns, vocabulary word lists (even Title-Cased), generic product specs/features, or general concepts."
+          "Domain guidance (Short Entity, Brand & Location Lookup):",
+          "- CHECK: Even on a short general question with NO person named, ALWAYS extract EVERY proper company, brand, store, platform, software/org acronym, city, state, region, country, or nationality mentioned.",
+          "- SPAN: Keep exact full entity names and \"City, Country/State\" pairs verbatim (never skip a proper name or place just because the question is brief or informational)."
         ]
       }
     ]
