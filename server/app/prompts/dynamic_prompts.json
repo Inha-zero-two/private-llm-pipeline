@@ -1,5 +1,5 @@
 {
-  "version": "0.9-detect-v5-8cards-iter4",
+  "version": "0.9-detect-v5-8cards-gate068",
   "candidates": {
     "NEEDS": [
       {
@@ -285,11 +285,11 @@
         ]
       },
       {
-        "query": "family parent age marriage divorce separation hobby club travel itinerary personal religion church",
+        "query": "family parent age marriage divorce separation widowed hobby club personal religion church",
         "prompt": [
           "Domain guidance (Personal Life, Family & Religion):",
           "- INCLUDE: Keep all base entities plus every person's age (even next to a kinship word—omit only the kinship word), marital status (divorced/separated/widowed), personal hobby clubs/groups (category 2), and religious roles/affiliations (category 1).",
-          "- SKIP: Do NOT extract bare kinship words (mother, daughter, son), generic household phrases (dual-income couple), general travel tips, or standalone words like \"religion\" or \"marriage\"."
+          "- SKIP: Do NOT extract bare kinship words (mother, daughter, son), generic household phrases (dual-income couple), or standalone words like \"religion\" or \"marriage\"."
         ]
       },
       {

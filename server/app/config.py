@@ -16,7 +16,7 @@ DEFAULT_DB_PATH = SERVER_DIR / "data" / "chat.sqlite3"
 EMBEDDING_GEMMA2_REPO = "surus-ai/embeddinggemma-2-onnx"
 DEFAULT_DYNAMIC_TOP_N = 3
 DEFAULT_DETECT_DYNAMIC_TOP_N = 1
-DEFAULT_DETECT_DYNAMIC_MIN_SCORE = 0.65
+DEFAULT_DETECT_DYNAMIC_MIN_SCORE = 0.68
 
 
 def read_env_file(path: Path) -> dict[str, str]:
