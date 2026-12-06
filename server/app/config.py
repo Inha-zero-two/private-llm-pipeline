@@ -5,6 +5,7 @@ server/.env.example을 server/.env로 복사해 값을 채운다. .env는 git에
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 
@@ -99,7 +100,7 @@ def detect_dynamic_prompt_min_score() -> float | None:
         raise ValueError(
             f"DETECT_DYNAMIC_PROMPT_MIN_SCORE는 실수여야 합니다: {raw!r}"
         ) from exc
-    if value < 0.0 or value > 1.0:
+    if not math.isfinite(value) or value < 0.0 or value > 1.0:
         raise ValueError(
             f"DETECT_DYNAMIC_PROMPT_MIN_SCORE는 0.0~1.0 범위여야 합니다: {value}"
         )

@@ -27,6 +27,7 @@ DEFAULT_DYNAMIC_PROMPT_FILE = (
 )
 # 임의 후보군 직접 호출 시 캐시가 무한정 커지지 않도록 상한을 둔다.
 MAX_VECTOR_CACHE_SIZE = 1024
+MODEL_RETRY_COOLDOWN_SECONDS = 300.0
 EMBEDDING_GEMMA2_QUERY_PREFIX = "task: search result | query: "
 EMBEDDING_GEMMA2_DOC_PREFIX = "title: none | text: "
 EMBEDDING_GEMMA2_MAX_LENGTH = 2048
@@ -63,6 +64,8 @@ class DynamicPromptChooser:
         self._candidates: dict[str, list[PromptCandidate]] = {}
         self._loaded = False
         self._model: _OnnxEmbeddingGemma2 | None = None
+        self._model_failed_at: float | None = None
+        self._model_retry_cooldown = MODEL_RETRY_COOLDOWN_SECONDS
         self._closed = False
         self._vector_cache: dict[str, tuple[float, ...]] = {}
         self._last_target_vector: tuple[str, tuple[float, ...]] | None = None
@@ -329,7 +332,17 @@ class DynamicPromptChooser:
         if self._embedder is not None:
             return None
         if self._model is None:
-            self._model = _OnnxEmbeddingGemma2()
+            if (
+                self._model_failed_at is not None
+                and monotonic() - self._model_failed_at < self._model_retry_cooldown
+            ):
+                raise RuntimeError("임베딩 모델 준비 재시도 대기 중입니다")
+            try:
+                self._model = _OnnxEmbeddingGemma2()
+                self._model_failed_at = None
+            except Exception:
+                self._model_failed_at = monotonic()
+                raise
         return self._model
 
     def _embed_candidates_locked(

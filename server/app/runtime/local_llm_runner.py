@@ -83,7 +83,8 @@ class LocalLLMRunner:
         self._request_thread: int | None = None
         self._context_lock = Lock()  # 대화 객체와 실행별 조회 경계의 접근 잠금
         self._stop_event: Event | None = None  # 진행 중인 요청의 중지 신호
-        self._active_run_id: int | None = None  # 진행 중인 요청의 실행 ID
+        self._active_run_id: int | str | None = None  # 진행 중인 요청의 실행 ID
+        self._stopped_runs: dict[int | str, None] = {}  # 요청 등록 전 중지된 실행 ID
         self._closed = False
         self._llm: Any = None
         # 내부 작업은 실행별 임시 공간, 사용자 대화는 채팅별 DB 복원 캐시.
@@ -113,34 +114,41 @@ class LocalLLMRunner:
                 assert stop_signal is not None
             else:
                 stop_signal = Event()
-                ticket = (run_id, stop_signal)
-                self._pending_requests.append(ticket)
-                self._request_condition.notify_all()
-                deadline = monotonic() + self._timeout
-                try:
-                    while True:
-                        if self._closed:
-                            raise RunnerUnavailableError("Runner is closed")
-                        if stop_signal.is_set():
-                            break
-                        if (
-                            self._stop_event is None
-                            and self._pending_requests[0] is ticket
-                            and not self._busy.locked()
-                        ):
-                            self._stop_event = stop_signal
-                            self._active_run_id = run_id
-                            self._request_thread = get_ident()
-                            owns_request = True
-                            break
-                        remaining = deadline - monotonic()
-                        if remaining <= 0:
-                            raise TimeoutError("Model request queue timed out")
-                        # 이전 수신 정리는 별도 스레드에서 끝날 수 있으므로 주기적으로 확인.
-                        self._request_condition.wait(timeout=min(0.05, remaining))
-                finally:
-                    self._pending_requests.remove(ticket)
+                if (
+                    interruptible
+                    and run_id is not None
+                    and run_id in self._stopped_runs
+                ):
+                    stop_signal.set()
+                else:
+                    ticket = (run_id, stop_signal)
+                    self._pending_requests.append(ticket)
                     self._request_condition.notify_all()
+                    deadline = monotonic() + self._timeout
+                    try:
+                        while True:
+                            if self._closed:
+                                raise RunnerUnavailableError("Runner is closed")
+                            if stop_signal.is_set():
+                                break
+                            if (
+                                self._stop_event is None
+                                and self._pending_requests[0] is ticket
+                                and not self._busy.locked()
+                            ):
+                                self._stop_event = stop_signal
+                                self._active_run_id = run_id
+                                self._request_thread = get_ident()
+                                owns_request = True
+                                break
+                            remaining = deadline - monotonic()
+                            if remaining <= 0:
+                                raise TimeoutError("Model request queue timed out")
+                            # 이전 수신 정리는 별도 스레드에서 끝날 수 있으므로 주기적으로 확인.
+                            self._request_condition.wait(timeout=min(0.05, remaining))
+                    finally:
+                        self._pending_requests.remove(ticket)
+                        self._request_condition.notify_all()
         try:
             yield stop_signal
         finally:
@@ -889,14 +897,22 @@ class LocalLLMRunner:
                 raise RuntimeError("Runner is closed")
             return self._llm.tokenize(text.encode("utf-8"), add_bos=False, special=True)
 
+    def is_stopped(self, run_id: int | str) -> bool:
+        """해당 실행 ID에 중지 신호가 기록되어 있는지 확인."""
+        with self._request_condition:
+            return run_id in self._stopped_runs
+
     def stop(self, run_id: int | str) -> None:
         """실행 ID가 일치하는 진행·대기 요청에 중지 신호 전달 후 즉시 반환.
 
         다른 스레드에서 호출 가능. 생성 함수에서 신호 확인 후 받은 답변까지 반환.
-        다른 실행 ID 또는 진행 중인 요청이 없는 경우 생략.
+        진행 중인 요청이 없더라도 실행 ID를 기록해 이후 새 요청 진입을 막는다.
         대화 압축 중에는 압축 완료 후 중지 처리. 원격 서버의 생성 작업 취소는 별도 기능.
         """
         with self._request_condition:
+            self._stopped_runs[run_id] = None
+            while len(self._stopped_runs) > 512:
+                self._stopped_runs.pop(next(iter(self._stopped_runs)))
             if self._active_run_id == run_id and self._stop_event is not None:
                 self._stop_event.set()
             for pending_run_id, stop_signal in self._pending_requests:

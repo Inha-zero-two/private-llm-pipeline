@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -11,6 +12,7 @@ from unittest.mock import Mock
 import pytest
 
 from app import config
+from app.data import dynamic_prompt_chooser as dpc_module
 from app.data.dynamic_prompt_chooser import DynamicPromptChooser
 from app.data.prompt_manager import PromptManager
 from app.models.enums import PromptIdx
@@ -205,6 +207,68 @@ def test_dynamic_prompt_config_getters(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_MIN_SCORE", "1.5")
     with pytest.raises(ValueError):
         config.detect_dynamic_prompt_min_score()
+
+    for bad in ("nan", "inf", "-inf"):
+        monkeypatch.setenv("DETECT_DYNAMIC_PROMPT_MIN_SCORE", bad)
+        with pytest.raises(ValueError):
+            config.detect_dynamic_prompt_min_score()
+
+
+def test_model_load_failure_respects_retry_cooldown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dyn_file = _write_json(
+        tmp_path / "dyn.json",
+        {
+            "version": "cooldown-v1",
+            "candidates": {"DETECT": [{"query": "email", "prompt": "CARD"}]},
+        },
+    )
+    attempts = 0
+
+    def fail_init() -> Any:
+        nonlocal attempts
+        attempts += 1
+        raise RuntimeError("network offline")
+
+    monkeypatch.setattr(dpc_module, "_OnnxEmbeddingGemma2", fail_init)
+    chooser = DynamicPromptChooser(PromptManager(), dynamic_prompt_file=dyn_file)
+
+    assert chooser.warmup() is False
+    assert attempts == 1
+
+    # 쿨다운 내 후속 요청은 모델 초기화를 재시도하지 않고 즉시 폴백한다
+    _, ver = chooser.build_prompt(PromptIdx.DETECT, "Send email", 1, min_score=0.65)
+    assert ver.endswith(":fallback")
+    assert attempts == 1
+
+
+def test_pd_detector_aborts_if_stopped_during_embedding(tmp_path: Path) -> None:
+    dyn_file = _write_json(
+        tmp_path / "dyn.json",
+        {
+            "version": "stop-v1",
+            "candidates": {"DETECT": [{"query": "email", "prompt": "CARD"}]},
+        },
+    )
+    stopped_runs: set[int] = set()
+    runner = Mock()
+    runner.prompt_manager = PromptManager()
+    runner.is_stopped.side_effect = lambda run_id: run_id in stopped_runs
+
+    def embed_and_stop(texts: Sequence[str]) -> list[list[float]]:
+        stopped_runs.add(77)
+        return [[1.0, 0.0] for _ in texts]
+
+    chooser = DynamicPromptChooser(
+        runner.prompt_manager, dynamic_prompt_file=dyn_file, embedder=embed_and_stop
+    )
+    detector = PDDetector(runner, chooser, dynamic_top_n=1, dynamic_min_score=0.65)
+
+    with pytest.raises(asyncio.CancelledError):
+        detector.detect(77, 10, 20, "Send email to Alice")
+
+    runner.request.assert_not_called()
 
 
 def test_real_dynamic_prompts_json_schema() -> None:

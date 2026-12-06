@@ -76,6 +76,9 @@ class PDDetector:
             raise PipelineError(ErrorCode.CONFIGURATION_ERROR, ErrorStage.DETECT)
         # 2. 직접 전달한 결과가 없으면 공유 실행기로 개인정보 검출 요청
         if found_items is None and ok and self._runner is not None:
+            is_stopped = getattr(self._runner, "is_stopped", None)
+            if callable(is_stopped) and is_stopped(run_id) is True:
+                raise model_failure("stopped", ErrorStage.DETECT)
             options: dict[str, str] = {}
             if self._chooser is not None:
                 options["system_prompt"], options["prompt_version"] = (
@@ -87,6 +90,8 @@ class PDDetector:
                         min_score=self._dynamic_min_score,
                     )
                 )
+            if callable(is_stopped) and is_stopped(run_id) is True:
+                raise model_failure("stopped", ErrorStage.DETECT)
             if deny_rules and setting is not None:
                 if "system_prompt" not in options:
                     prompts = self._runner.prompt_manager
