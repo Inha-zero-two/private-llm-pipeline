@@ -36,7 +36,6 @@ DEFAULT_MODEL = "gpt-6-luna"
 # gpt-6-luna의 캐시·긴 문맥 요율과 웹 검색 비용은 _cost()에서 반영한다.
 MODEL_PRICES: dict[str, tuple[float, float]] = {
     "gpt-6-luna": (0.10, 0.50),
-    "bedrock-gpt-6-luna": (0.10, 0.50),
 }
 WEB_SEARCH_PRICE = 0.01  # 검색 1건당 달러. 검색 콘텐츠 토큰은 usage 입력에 포함.
 # 최초 요청을 포함한 최대 전송 시도 횟수. 일시 오류(429·5xx·네트워크)만 재시도
