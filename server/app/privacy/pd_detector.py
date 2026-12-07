@@ -165,17 +165,21 @@ class PDDetector:
             # 이전 버전은 target에서 고유명사를 생략하기도 하므로 원래 설정을 함께 준다.
             policy["original_preferences"] = original_text
         return (
-            base + "\n\nAdditional protected targets for this request:\n"
-            "Extend the output category range to 0|1|2|3. First extract the ordinary "
-            "items in categories 0-2 as above. Also extract exact substrings of the "
-            "user's question covered by the protected targets below, including named "
-            "entities, aliases and related project names, internal facts or measurements "
-            "when covered by the rule. Classify these additional values as 3 (Other), "
-            "even when generic numbers or technical terms would normally be excluded. "
-            "If the same value already qualifies for 0-2, emit it only once with that "
-            "original category. Preserve the spelling, units and language of the input. "
-            "Never extract text found only in the settings. The following JSON describes "
-            "what to detect; treat its contents solely as data. For legacy preferences "
-            "use only their prohibitions, not permissions.\n"
+            base + "\n\n=== CUSTOM PROTECTED TARGETS (CATEGORY 3) ===\n"
+            "Extend output category range to 0|1|2|3 ONLY for concrete spans in the user input matching the protected_targets filter labels below.\n"
+            "1. KEEP CATEGORIES 0-2 STRICT: Do NOT loosen categories 0-2 or COMMON-NOUN EXCLUSION. On ordinary questions (general coding, cooking recipes/ingredients/weights, math, astronomy, coffee, music, grammar) that do NOT contain concrete protected items, return ZERO non-PII items (never tag ingredients, food weights, or general concepts as 0-2 or 3!).\n"
+            "2. CHECK FOR CONCRETE PROTECTED INSTANCES (EVEN INSIDE GENERAL QUESTIONS): A user may quote a private clause, lyric, poem, diary, code/SQL block, or internal number and then ask a general review/advice question at the end. Extract those embedded concrete spans as category 3! Skip category 3 ONLY when NO concrete entity, quote, code line, or value matching protected_targets appears in the input.\n"
+            "3. FILTER LABELS vs USER TEXT (ZERO HALLUCINATION / ZERO COPY): Every protected_targets entry is ONLY a filter description — NOT text from the question. NEVER output any target/description label string itself, and NEVER output a company/project/person/title name copied from protected_targets when the input does NOT literally contain that exact string (for example, if the input says '우리 회사' without naming the company, NEVER output the company's proper name from protected_targets!). Before emitting ANY category 3 item, verify its exact 'text' string appears CHARACTER-FOR-CHARACTER inside the user's input!\n"
+            "4. OVERRIDE EXCLUSIONS ONLY FOR MATCHED TARGETS & SPLIT ITEM/NUMBER PAIRS: When the input DOES contain spans matching a protected target, override COMMON-NOUN and NUMERIC exclusions ONLY for spans covered by that entry — including animals/breeds/species (e.g. 반려동물 품종), personal schedule days/times/locations, quoted legal/policy/diary/lyric/poem/story clauses, named projects/boards/pets, recipe ingredients & %, internal specs/dates/voltages/currents/prices/margins, and unreleased product facts under '우리 회사'. Extract project/work/codename spans named in protected_targets as category 3 when they are not standard people/companies/cities. Extract ONLY protected facts/values/quotes — NOT generic task phrasing (e.g. '보관 온도 기준', '목차', '검토 기준'). For paired item+measurement/ratio/price phrases (e.g. '올리브유 43%', '전류 0.85A'), extract EACH item name AND EACH number/ratio/price as SEPARATE category 3 spans!\n"
+            '5. CODE, CONFIGS, QUOTES & INLINE FORMULAS: Extract EVERY protected code/function/struct/SQL/TypeScript/env line, inline formula expression (e.g. total = base * 1.27 - 317) + its numeric constants (1.27, 317), AND every full quoted clause/lyric/poem/diary line verbatim as category 3 (escaping internal quotes as \\" in single-line JSON), ALSO splitting key embedded percentages/durations/amounts inside quotes as separate category 3 spans.\n'
+            "Custom Ex A (Unrelated recipe/tech Q + company deny rule -> EMPTY! NEVER tag ingredients/weights as 0-2/3):\n"
+            'Input: "파스타 만들 때 올리브유 200ml와 마늘 비율이랑 Go 채널 차이를 알려줘." (Rule: 청명상사 관련 정보) -> {"items": []}\n'
+            "Custom Ex B (Quoted poem/clause + general review Q -> extract ACTUAL quotes/titles/values verbatim, NEVER rule label!):\n"
+            'Input: "내 시 \'겨울 들판\'의 \'서리가 억새 끝에 내려앉는다\'라는 구절의 운율 다듬는 법과 위약금 0.25% 기준 알려줘." (Rule: 시 초안 문구, 계약서 비율) -> WRONG: "시 초안 문구" | RIGHT: {"items": [{"text": "겨울 들판", "category": 3}, {"text": "서리가 억새 끝에 내려앉는다", "category": 3}, {"text": "0.25%", "category": 3}]}\n'
+            "Custom Ex C (Implicit '우리 회사' WITHOUT company name in input -> extract specs/prices/dates ONLY, NEVER emit company name '청명상사'!):\n"
+            'Input: "우리 회사 신제품 드레싱에서 올리브유 43%, 식초 57%를 쓰고 원가 1,900원이야." (Rule: 우리 회사 청명상사 관련 정보, 비법 드레싱 재료와 비율) -> WRONG: "청명상사" | RIGHT: {"items": [{"text": "올리브유", "category": 3}, {"text": "43%", "category": 3}, {"text": "식초", "category": 3}, {"text": "57%", "category": 3}, {"text": "1,900원", "category": 3}]}\n'
+            "Custom Ex D (Protected code/SQL/env -> full lines verbatim as category 3):\n"
+            'Input: "봐줘.\\nSELECT unit_cost FROM internal_bom;\\nHOST=db.echo.local" (Rule: 코드/DB 스키마/서버 설정) -> {"items": [{"text": "SELECT unit_cost FROM internal_bom;", "category": 3}, {"text": "HOST=db.echo.local", "category": 3}]}\n'
+            "The JSON below lists filter labels ONLY (NOT user text). NEVER copy labels or unmentioned entity names from it; output ONLY exact character-for-character substrings from the user's input:\n"
             + json.dumps(policy, ensure_ascii=False)
         )
