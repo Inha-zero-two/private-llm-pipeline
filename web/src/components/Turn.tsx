@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { elapsedLabel } from '@/backend/elapsed'
 import { AnswerFeedback } from '@/feedback/AnswerFeedback'
 import type { Rating } from '@/feedback/types'
@@ -14,7 +15,8 @@ type Props = {
   onRate?: (runId: number, rating: Rating | null) => Promise<void>
 }
 
-export function Turn({ turn, selected, onSelect, onRate }: Props) {
+// 내용이 바뀐 질문만 다시 그린다. 답변을 받는 동안 다른 질문은 그대로 둔다 (#84)
+export const Turn = memo(function Turn({ turn, selected, onSelect, onRate }: Props) {
   const { runId } = turn
   return (
     <section className={styles.turn}>
@@ -78,7 +80,7 @@ export function Turn({ turn, selected, onSelect, onRate }: Props) {
       </div>
     </section>
   )
-}
+})
 
 // 누르기 전에 있던 선택은 마우스를 누를 때 풀리므로, 클릭 시점에 남은 선택은 방금 드래그한 것이다
 function hasTextSelection(): boolean {

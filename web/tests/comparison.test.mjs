@@ -169,9 +169,20 @@ function setup(t, routes) {
     }
     return { ok: true, text: async () => JSON.stringify(data) }
   }
-  const tracker = createTracker(1)
+  // 화면 프레임 대역. frame()을 부르면 예약된 토큰 반영을 실행한다
+  const frames = new Set()
+  const schedule = (run) => {
+    frames.add(run)
+    return () => frames.delete(run)
+  }
+  const frame = () => {
+    const runs = [...frames]
+    frames.clear()
+    for (const run of runs) run()
+  }
+  const tracker = createTracker(1, schedule)
   t.after(() => tracker.close())
-  return { tracker, calls, latest: () => FakeEventSource.all.at(-1) }
+  return { tracker, calls, frame, frames, latest: () => FakeEventSource.all.at(-1) }
 }
 
 const STATUS = 'GET /api/comparisons/status'
@@ -180,7 +191,7 @@ const on = { enabled: true, running: null }
 
 test('a question is followed from start to done', async (t) => {
   let saved = { registered: true, items: [] }
-  const { tracker, latest } = setup(t, { [STATUS]: on, [CHAT]: () => saved })
+  const { tracker, frame, latest } = setup(t, { [STATUS]: on, [CHAT]: () => saved })
   await tracker.sync()
   assert.equal(tracker.get().enabled, true)
   tracker.started('7', 1)
@@ -189,6 +200,7 @@ test('a question is followed from start to done', async (t) => {
   latest().send('snapshot', { items: [item(), item({ kind: 'frontier', answer: '앞' })] })
   latest().send('token', { kind: 'frontier', text: '뒤' })
   latest().send('token', { kind: 'local', text: '가' })
+  frame()
   const answers = () => tracker.get().chats[7].items.map((i) => i.answer)
   assert.deepEqual(answers(), ['가', '앞뒤'])
   latest().send('result', item({ status: 'failed', answer: '가', retryable: false }))
@@ -203,15 +215,88 @@ test('a question is followed from start to done', async (t) => {
 })
 
 test('a reconnected snapshot replaces the text instead of appending', async (t) => {
-  const { tracker, latest } = setup(t, { [STATUS]: on, [CHAT]: { registered: true, items: [] } })
+  const { tracker, frame, latest } = setup(t, {
+    [STATUS]: on,
+    [CHAT]: { registered: true, items: [] },
+  })
   await tracker.sync()
   tracker.started('7', 1)
   latest().send('snapshot', { items: [item({ answer: '가나' })] })
   latest().send('token', { kind: 'local', text: '다' })
   latest().send('snapshot', { items: [item({ answer: '가나다라' })] })
   latest().send('token', { kind: 'local', text: '마' })
+  frame()
   assert.equal(tracker.get().chats[7].items.length, 1)
   assert.equal(tracker.get().chats[7].items[0].answer, '가나다라마')
+})
+
+test('tokens are applied once per frame, not once per token', async (t) => {
+  const { tracker, frame, frames, latest } = setup(t, {
+    [STATUS]: on,
+    [CHAT]: { registered: true, items: [] },
+  })
+  await tracker.sync()
+  tracker.started('7', 1)
+  latest().send('snapshot', { items: [item(), item({ kind: 'frontier' })] })
+  let notified = 0
+  const unsubscribe = tracker.subscribe(() => notified++)
+  t.after(unsubscribe)
+  for (const text of ['가', '나', '다']) latest().send('token', { kind: 'local', text })
+  for (const text of ['A', 'B']) latest().send('token', { kind: 'frontier', text })
+  // 프레임 전에는 화면을 깨우지 않고, 예약은 하나뿐이다
+  assert.equal(notified, 0)
+  assert.equal(frames.size, 1)
+  frame()
+  assert.equal(notified, 1)
+  assert.deepEqual(
+    tracker.get().chats[7].items.map((i) => i.answer),
+    ['가나다', 'AB'],
+  )
+})
+
+test('pending tokens are applied before the result of the same model', async (t) => {
+  const { tracker, latest } = setup(t, { [STATUS]: on, [CHAT]: { registered: true, items: [] } })
+  await tracker.sync()
+  tracker.started('7', 1)
+  latest().send('snapshot', { items: [item(), item({ kind: 'frontier' })] })
+  latest().send('token', { kind: 'local', text: '끝' })
+  latest().send('token', { kind: 'frontier', text: '아직' })
+  // 프레임 없이 다른 이벤트가 오면 남은 토큰부터 반영한다
+  latest().send('result', item({ status: 'ok', answer: '최종' }))
+  const [local, frontier] = tracker.get().chats[7].items
+  assert.equal(local.answer, '최종')
+  assert.equal(frontier.answer, '아직')
+})
+
+test('closing drops pending tokens of the old connection', async (t) => {
+  const { tracker, frames, latest } = setup(t, {
+    [STATUS]: on,
+    [CHAT]: { registered: true, items: [] },
+  })
+  await tracker.sync()
+  tracker.started('7', 1)
+  latest().send('snapshot', { items: [item({ answer: '가' })] })
+  latest().send('token', { kind: 'local', text: '나' })
+  tracker.close()
+  assert.equal(frames.size, 0)
+  assert.equal(tracker.get().chats[7].items[0].answer, '가')
+})
+
+test('a finished run keeps pending tokens even if reloading fails', async (t) => {
+  let status = { enabled: true, running: { chatId: 7, runId: 1 } }
+  // 결과 조회 주소가 없어 다시 불러오기는 실패한다
+  const { tracker, frames, latest } = setup(t, { [STATUS]: () => status })
+  await tracker.sync()
+  latest().send('snapshot', { items: [item({ answer: '가' })] })
+  latest().send('token', { kind: 'local', text: '나' })
+  status = { enabled: true, running: null }
+  latest().readyState = FakeEventSource.CLOSED
+  latest().send('error')
+  await flush()
+  assert.equal(tracker.get().running, null)
+  assert.equal(tracker.get().failedChats[7], true)
+  assert.equal(tracker.get().chats[7].items[0].answer, '가나')
+  assert.equal(frames.size, 0)
 })
 
 test('a slow list response does not overwrite newer live text', async (t) => {
