@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
-from app.config import EMBEDDING_GEMMA2_REPO
+from app.config import EMBEDDING_GEMMA2_REPO, EMBEDDING_GEMMA2_REVISION
 from app.models.enums import PromptIdx
 
 if TYPE_CHECKING:
@@ -432,8 +432,16 @@ class _OnnxEmbeddingGemma2:
         from huggingface_hub import hf_hub_download
         from tokenizers import Tokenizer
 
-        model_path = hf_hub_download(EMBEDDING_GEMMA2_REPO, "model_q8.onnx")
-        tokenizer_path = hf_hub_download(EMBEDDING_GEMMA2_REPO, "tokenizer.json")
+        model_path = hf_hub_download(
+            EMBEDDING_GEMMA2_REPO,
+            "model_q8.onnx",
+            revision=EMBEDDING_GEMMA2_REVISION,
+        )
+        tokenizer_path = hf_hub_download(
+            EMBEDDING_GEMMA2_REPO,
+            "tokenizer.json",
+            revision=EMBEDDING_GEMMA2_REVISION,
+        )
 
         tokenizer = Tokenizer.from_file(tokenizer_path)
         tokenizer.enable_padding()

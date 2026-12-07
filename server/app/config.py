@@ -15,6 +15,7 @@ ENV_FILE = SERVER_DIR / ".env"
 DEFAULT_DB_PATH = SERVER_DIR / "data" / "chat.sqlite3"
 # 동적 퓨샷 프롬프트 선택용 다국어 CPU 임베딩 모델 (EmbeddingGemma 2 텍스트 전용 INT8 ONNX)
 EMBEDDING_GEMMA2_REPO = "surus-ai/embeddinggemma-2-onnx"
+EMBEDDING_GEMMA2_REVISION = "ebaf47a27f242c9afc7d8647c68a544742dce04d"
 DEFAULT_DYNAMIC_TOP_N = 3
 DEFAULT_DETECT_DYNAMIC_TOP_N = 1
 DEFAULT_DETECT_DYNAMIC_MIN_SCORE = 0.65
