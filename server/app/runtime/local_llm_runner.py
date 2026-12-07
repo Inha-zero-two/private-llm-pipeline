@@ -83,7 +83,8 @@ class LocalLLMRunner:
         self._request_thread: int | None = None
         self._context_lock = Lock()  # 대화 객체와 실행별 조회 경계의 접근 잠금
         self._stop_event: Event | None = None  # 진행 중인 요청의 중지 신호
-        self._active_run_id: int | None = None  # 진행 중인 요청의 실행 ID
+        self._active_run_id: int | str | None = None  # 진행 중인 요청의 실행 ID
+        self._stopped_runs: dict[int | str, None] = {}  # 요청 등록 전 중지된 실행 ID
         self._closed = False
         self._llm: Any = None
         # 내부 작업은 실행별 임시 공간, 사용자 대화는 채팅별 DB 복원 캐시.
@@ -113,34 +114,41 @@ class LocalLLMRunner:
                 assert stop_signal is not None
             else:
                 stop_signal = Event()
-                ticket = (run_id, stop_signal)
-                self._pending_requests.append(ticket)
-                self._request_condition.notify_all()
-                deadline = monotonic() + self._timeout
-                try:
-                    while True:
-                        if self._closed:
-                            raise RunnerUnavailableError("Runner is closed")
-                        if stop_signal.is_set():
-                            break
-                        if (
-                            self._stop_event is None
-                            and self._pending_requests[0] is ticket
-                            and not self._busy.locked()
-                        ):
-                            self._stop_event = stop_signal
-                            self._active_run_id = run_id
-                            self._request_thread = get_ident()
-                            owns_request = True
-                            break
-                        remaining = deadline - monotonic()
-                        if remaining <= 0:
-                            raise TimeoutError("Model request queue timed out")
-                        # 이전 수신 정리는 별도 스레드에서 끝날 수 있으므로 주기적으로 확인.
-                        self._request_condition.wait(timeout=min(0.05, remaining))
-                finally:
-                    self._pending_requests.remove(ticket)
+                if (
+                    interruptible
+                    and run_id is not None
+                    and run_id in self._stopped_runs
+                ):
+                    stop_signal.set()
+                else:
+                    ticket = (run_id, stop_signal)
+                    self._pending_requests.append(ticket)
                     self._request_condition.notify_all()
+                    deadline = monotonic() + self._timeout
+                    try:
+                        while True:
+                            if self._closed:
+                                raise RunnerUnavailableError("Runner is closed")
+                            if stop_signal.is_set():
+                                break
+                            if (
+                                self._stop_event is None
+                                and self._pending_requests[0] is ticket
+                                and not self._busy.locked()
+                            ):
+                                self._stop_event = stop_signal
+                                self._active_run_id = run_id
+                                self._request_thread = get_ident()
+                                owns_request = True
+                                break
+                            remaining = deadline - monotonic()
+                            if remaining <= 0:
+                                raise TimeoutError("Model request queue timed out")
+                            # 이전 수신 정리는 별도 스레드에서 끝날 수 있으므로 주기적으로 확인.
+                            self._request_condition.wait(timeout=min(0.05, remaining))
+                    finally:
+                        self._pending_requests.remove(ticket)
+                        self._request_condition.notify_all()
         try:
             yield stop_signal
         finally:
@@ -254,6 +262,9 @@ class LocalLLMRunner:
         on_token: Callable[[str], None] | None = None,
         interruptible: bool = True,
         stage: ErrorStage = ErrorStage.PIPELINE,
+        max_attempts: int = MAX_ATTEMPTS,
+        has_emitted: Callable[[], bool] | None = None,
+        on_retry: Callable[[], None] | None = None,
     ) -> RequestResult:
         """직접 지정한 입력과 시스템 프롬프트로 응답 요청 후 답변 반환.
 
@@ -262,8 +273,10 @@ class LocalLLMRunner:
         run_id: 실행 ID. stop(run_id)로 중지할 요청은 같은 ID 전달 필요.
         log_call: 일반 요청 로그 함수 호출 여부. interruptible: stop으로 중지 가능 여부.
         대화 압축 시 두 설정 모두 False로 지정해 일반 로그를 생략하고 압축 완료까지 수신.
-        출력 상한(length)으로 끝나면 같은 입력으로 최대 3회 요청 후 length_failed 반환.
+        출력 상한(length)으로 끝나면 같은 입력으로 최대 max_attempts회 요청 후 length_failed 반환.
         """
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be >= 1")
         with self._request_scope(run_id, interruptible=interruptible) as stop_signal:
             if stop_signal.is_set() and (
                 interruptible or self._stop_event is not stop_signal
@@ -279,7 +292,7 @@ class LocalLLMRunner:
             input_tokens: int | None = 0
             output_tokens: int | None = 0
             last_output = ""
-            for attempt in range(1, MAX_ATTEMPTS + 1):
+            for attempt in range(1, max_attempts + 1):
                 output: list[str] = []
                 attempt_failure: str | None = None
                 started = monotonic()
@@ -345,6 +358,14 @@ class LocalLLMRunner:
                     return last_output, False, input_tokens, output_tokens, "stopped"
                 if result[4] != "length":
                     return result[0], result[1], input_tokens, output_tokens, result[4]
+                already_emitted = (
+                    has_emitted() if has_emitted is not None else bool(result[0])
+                )
+                if on_token is not None and already_emitted:
+                    # 이미 스트림으로 토큰을 보낸 경우 재시도로 중복 본문이 이어 붙는 것을 방지
+                    return "", False, input_tokens, output_tokens, "length_failed"
+                if attempt < max_attempts and on_retry is not None:
+                    on_retry()
             return "", False, input_tokens, output_tokens, "length_failed"
 
     def _generate(
@@ -791,6 +812,9 @@ class LocalLLMRunner:
                     return last_output, False, input_tokens, output_tokens, "stopped"
                 if result[4] != "length":
                     return result[0], result[1], input_tokens, output_tokens, result[4]
+                if on_token is not None and result[0]:
+                    # 이미 스트림으로 토큰을 보낸 경우 재시도로 중복 본문이 이어 붙는 것을 방지
+                    return "", False, input_tokens, output_tokens, "length_failed"
             return "", False, input_tokens, output_tokens, "length_failed"
 
     def _log_call(
@@ -873,14 +897,22 @@ class LocalLLMRunner:
                 raise RuntimeError("Runner is closed")
             return self._llm.tokenize(text.encode("utf-8"), add_bos=False, special=True)
 
+    def is_stopped(self, run_id: int | str) -> bool:
+        """해당 실행 ID에 중지 신호가 기록되어 있는지 확인."""
+        with self._request_condition:
+            return run_id in self._stopped_runs
+
     def stop(self, run_id: int | str) -> None:
         """실행 ID가 일치하는 진행·대기 요청에 중지 신호 전달 후 즉시 반환.
 
         다른 스레드에서 호출 가능. 생성 함수에서 신호 확인 후 받은 답변까지 반환.
-        다른 실행 ID 또는 진행 중인 요청이 없는 경우 생략.
+        진행 중인 요청이 없더라도 실행 ID를 기록해 이후 새 요청 진입을 막는다.
         대화 압축 중에는 압축 완료 후 중지 처리. 원격 서버의 생성 작업 취소는 별도 기능.
         """
         with self._request_condition:
+            self._stopped_runs[run_id] = None
+            while len(self._stopped_runs) > 512:
+                self._stopped_runs.pop(next(iter(self._stopped_runs)))
             if self._active_run_id == run_id and self._stop_event is not None:
                 self._stop_event.set()
             for pending_run_id, stop_signal in self._pending_requests:

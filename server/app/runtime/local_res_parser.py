@@ -1,6 +1,8 @@
 """설계 5.2: 모델 출력 형식 검사 및 작업별 결과 반환."""
 
 import json
+import re
+from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -70,11 +72,11 @@ def parser(raw_output: str, prompt_idx: PromptIdx | str) -> ParsedResult:
         and lines[0].rstrip("\r") in {"```", "```json"}
         and lines[-1] == "```"
     ):
-        source = "\n".join(lines[1:-1])
+        source = "\n".join(lines[1:-1]).strip()
 
     # 3. JSON을 한 번 읽고 작업에 해당하는 필드의 값 추출
     try:
-        data = json.loads(source)
+        data = _load_json_object(source)
     except (ValueError, RecursionError) as exc:
         # JSON 문법, 정수 자릿수 및 중첩 한도 초과는 출력 형식 오류로 전달
         # 처리 범위는 JSON 읽기에서 발생한 예외로 제한
@@ -102,3 +104,26 @@ def parser(raw_output: str, prompt_idx: PromptIdx | str) -> ParsedResult:
     ):
         raise OutputFormatError("판단 결과의 필수 항목이 없음")
     return result
+
+
+def _load_json_object(source: str) -> Any:
+    """표준 JSON 파싱이 실패할 때 닫는 괄호 뒤 마침표, 마지막 '}' 누락, 또는 category 정수 뒤 여분 따옴표를 최소 보정한다."""
+    try:
+        return json.loads(source)
+    except ValueError as exc:
+        candidates: list[str] = []
+        repaired = re.sub(r'("category"\s*:\s*)([0-3])"(\s*[},])', r"\1\2\3", source)
+        variants = [source, repaired] if repaired != source else [source]
+        for s in variants:
+            if s != source:
+                candidates.append(s)
+            if s.startswith("{") and s.endswith("}."):
+                candidates.append(s[:-1])
+            if s.startswith("{") and s.endswith("]"):
+                candidates.append(s + "}")
+        for candidate in candidates:
+            try:
+                return json.loads(candidate)
+            except (ValueError, RecursionError):
+                continue
+        raise exc

@@ -86,6 +86,7 @@ class Pipeline:
         self.hub = EventHub()
         self._services: Services | None = None
         self._runner: LocalLLMRunner | None = None
+        self._dynamic_chooser: Any = None
         self._starting: asyncio.Future[int] | None = None  # 시작 중인 실행의 ID 대기
         self._tasks: set[asyncio.Task[None]] = set()
 
@@ -148,6 +149,18 @@ class Pipeline:
                 )
                 raise
             self._runner = runner
+            from app.config import (
+                detect_dynamic_prompt_min_score,
+                detect_dynamic_prompt_top_n,
+                dynamic_prompt_enabled,
+            )
+            from app.data.dynamic_prompt_chooser import DynamicPromptChooser
+
+            chooser: DynamicPromptChooser | None = None
+            if dynamic_prompt_enabled():
+                chooser = DynamicPromptChooser(prompts, chat_manager=chat_manager)
+                await asyncio.to_thread(chooser.warmup)
+                self._dynamic_chooser = chooser
             frontier = self._frontier_factory(prompts)
             privacy_settings = PrivacySettings(chat_manager, runner)
             consent_manager = ConsentManager(chat_manager, runner, emit=self._on_event)
@@ -160,7 +173,12 @@ class Pipeline:
                 chat_manager=chat_manager,
                 memo_manager=MemoManager(runner, prompts),
                 prompt_manager=prompts,
-                pd_detector=PDDetector(runner),
+                pd_detector=PDDetector(
+                    runner,
+                    dynamic_prompt_chooser=chooser,
+                    dynamic_top_n=detect_dynamic_prompt_top_n(),
+                    dynamic_min_score=detect_dynamic_prompt_min_score(),
+                ),
                 privacy_settings=privacy_settings,
                 consent_manager=consent_manager,
                 planner=Planner(runner),
@@ -200,6 +218,9 @@ class Pipeline:
         self._services = None
 
     async def _close(self, chat_manager: ChatManager) -> None:
+        if self._dynamic_chooser is not None:
+            await asyncio.to_thread(self._dynamic_chooser.close)
+            self._dynamic_chooser = None
         if self._runner is not None:
             await asyncio.to_thread(self._runner.close)
             self._runner = None

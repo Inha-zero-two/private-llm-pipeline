@@ -194,13 +194,13 @@ class ContextManager:
 
     @staticmethod
     def _summary_text(summary: str) -> str:
-        return f"\n[대화 요약]\n{summary}\n"
+        return f"\n[Summary]\n{summary}\n"
 
     @staticmethod
     def _input(history: str, current: str) -> str:
         return (
-            "[이전 대화: 현재 입력을 이해하기 위한 참고 자료]\n"
-            f"{history}\n\n[현재 입력]\n{current}"
+            "[Previous Conversation: reference context for understanding the current input]\n"
+            f"{history}\n\n[Current Input]\n{current}"
         )
 
     def _commit(self, history: _History, summary: str, run_id: int) -> int:
