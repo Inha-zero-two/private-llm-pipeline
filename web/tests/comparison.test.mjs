@@ -282,6 +282,23 @@ test('closing drops pending tokens of the old connection', async (t) => {
   assert.equal(tracker.get().chats[7].items[0].answer, '가')
 })
 
+test('a finished run keeps pending tokens even if reloading fails', async (t) => {
+  let status = { enabled: true, running: { chatId: 7, runId: 1 } }
+  // 결과 조회 주소가 없어 다시 불러오기는 실패한다
+  const { tracker, frames, latest } = setup(t, { [STATUS]: () => status })
+  await tracker.sync()
+  latest().send('snapshot', { items: [item({ answer: '가' })] })
+  latest().send('token', { kind: 'local', text: '나' })
+  status = { enabled: true, running: null }
+  latest().readyState = FakeEventSource.CLOSED
+  latest().send('error')
+  await flush()
+  assert.equal(tracker.get().running, null)
+  assert.equal(tracker.get().failedChats[7], true)
+  assert.equal(tracker.get().chats[7].items[0].answer, '가나')
+  assert.equal(frames.size, 0)
+})
+
 test('a slow list response does not overwrite newer live text', async (t) => {
   let respond
   const slow = new Promise((resolve) => {

@@ -95,6 +95,8 @@ export function createTracker(recoverMs = RECOVER_MS, schedule: Schedule = nextF
   }
 
   const finish = (target: RunningComparison) => {
+    // 끝난 실행의 받은 글은 버리지 않는다. 결과를 다시 불러오지 못해도 화면에 남는다
+    tokens?.flush()
     close()
     set({ running: null })
     void load(target.chatId)
