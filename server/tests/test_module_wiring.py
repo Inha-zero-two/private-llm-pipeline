@@ -127,6 +127,45 @@ def test_legacy_rule_uses_original_preference_and_keeps_standard_category(
         PDDetector(runner).detect(2, 1, 2, question, setting)
 
 
+def test_unnamed_prose_deny_rule_prompt_and_exact_substring_check(
+    connected: tuple[LocalLLMRunner, ScriptedLlama],
+) -> None:
+    """고유명사가 없는 보호 규칙에서도 산문형 내용 구절을 검출하고 환각은 거부한다."""
+    runner, model = connected
+    detect_en = (
+        "Any specific content, descriptions, statements, plans, facts, or values "
+        "describing the user's ongoing project (including unnamed my/our/this project references)"
+    )
+    setting = PrivacySetting(
+        text="내가 하고 있는 프로젝트의 세부 내용에 대해서도 공개하면 안됨.",
+        rules=[
+            Rule(
+                target="프로젝트 세부 내용",
+                scope="category",
+                action="deny",
+                detect_en=detect_en,
+            )
+        ],
+    )
+    question = "이번 프로젝트는 사람들의 카톡 내용을 보고 비슷한 채팅방을 자동으로 묶어주는 기능이야."
+    prose_span = "사람들의 카톡 내용을 보고 비슷한 채팅방을 자동으로 묶어주는 기능"
+    model.outputs.append(
+        json.dumps({"items": [{"text": prose_span, "category": 3}]}, ensure_ascii=False)
+    )
+
+    found = PDDetector(runner).detect(1, 1, 1, question, setting)
+    assert [(item.text, item.category) for item in found] == [(prose_span, 3)]
+
+    system_prompt = model.messages[-1][0]["content"]
+    assert '"protected_targets"' in system_prompt
+    assert detect_en in system_prompt
+    assert "NO concrete entity, quote, code line, or value" not in system_prompt
+
+    model.outputs.append('{"items":[{"text":"프로젝트 세부 내용","category":3}]}')
+    with pytest.raises(RuntimeError):
+        PDDetector(runner).detect(2, 1, 2, question, setting)
+
+
 def test_parser_uses_judge_result_and_requires_all_model_output_fields() -> None:
     """완전한 별칭·필드명 입력은 허용하고 필수 필드 누락과 잘못된 자료형은 거부한다."""
     result = parser(

@@ -224,8 +224,14 @@ def test_parse_allows_scoped_exceptions_catch_all_and_distinct_topics() -> None:
         ),
     ]
     privacy, _, _ = make(ok(scoped_rules), ok(catch_all_rules))
-    assert privacy.parse_rules("전화번호는 금지하지만 010-9999-0000은 공개해도 돼") == scoped_rules
-    assert privacy.parse_rules("청명상사는 가리고 나머지는 전송해도 무방해") == catch_all_rules
+    assert (
+        privacy.parse_rules("전화번호는 금지하지만 010-9999-0000은 공개해도 돼")
+        == scoped_rules
+    )
+    assert (
+        privacy.parse_rules("청명상사는 가리고 나머지는 전송해도 무방해")
+        == catch_all_rules
+    )
 
 
 # 저장과 조회 (save, load, load_rules)
@@ -315,7 +321,10 @@ def test_load_past_setting_does_not_change_current_id() -> None:
         (RuleMatch(item=0, rules=[0]), True),  # 허용 규칙 선택
         (RuleMatch(item=0, rules=[1]), False),  # 금지 규칙 선택
         (RuleMatch(item=0, rules=[]), False),  # 미대응
-        (RuleMatch(item=0, rules=[0, 1]), False),  # 같은 category 계층 충돌 시 deny 우선
+        (
+            RuleMatch(item=0, rules=[0, 1]),
+            False,
+        ),  # 같은 category 계층 충돌 시 deny 우선
         (RuleMatch(item=0, rules=[5]), False),  # 범위 밖 규칙 번호
         (None, False),
     ],
@@ -332,8 +341,12 @@ def test_select_rule_and_is_allowed_follow_three_tier_precedence() -> None:
         Rule(target="010-9999-0000", scope="item", action="allow"),  # 1: item allow
         Rule(target="회사 이름", scope="category", action="allow"),  # 2: category allow
         Rule(target="청명상사", scope="item", action="deny"),  # 3: item deny
-        Rule(target="숫자와 날짜", scope="category", action="allow"),  # 4: category allow
-        Rule(target="프로젝트 에코 관련 정보", scope="category", action="deny"),  # 5: category deny
+        Rule(
+            target="숫자와 날짜", scope="category", action="allow"
+        ),  # 4: category allow
+        Rule(
+            target="프로젝트 에코 관련 정보", scope="category", action="deny"
+        ),  # 5: category deny
         Rule(
             target="그 외 정보",
             scope="category",
@@ -454,10 +467,14 @@ def test_apply_resolves_multi_matches_including_category_3_exceptions() -> None:
         PDItem(pd_id=24, text="43%", category=3),
     ]
     matches = [
-        RuleMatch(item=0, rules=[0, 1]),  # 전화번호 금지 + 010-9999-0000 허용 -> item allow 승(1)
-        RuleMatch(item=1, rules=[0]),     # 일반 전화번호 -> category deny(0)
+        RuleMatch(
+            item=0, rules=[0, 1]
+        ),  # 전화번호 금지 + 010-9999-0000 허용 -> item allow 승(1)
+        RuleMatch(item=1, rules=[0]),  # 일반 전화번호 -> category deny(0)
         RuleMatch(item=2, rules=[2, 3]),  # Cat 3이지만 명시 item allow 예외 허용 승(3)
-        RuleMatch(item=3, rules=[2, 4]),  # Cat 3 + 같은 category 계층 충돌 -> deny 승(2)
+        RuleMatch(
+            item=3, rules=[2, 4]
+        ),  # Cat 3 + 같은 category 계층 충돌 -> deny 승(2)
     ]
     privacy, store, _ = make(ok(matches), store=store)
     applied = privacy.apply_to_table(9, pd_table)

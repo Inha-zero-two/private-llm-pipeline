@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 import json
 import re
+from collections import defaultdict
 from threading import Lock
 from typing import TYPE_CHECKING, Protocol
 
@@ -341,9 +341,7 @@ class PrivacySettings:
                 matches.pop(match.item, None)
                 continue
             seen.add(match.item)
-            if any(
-                type(i) is not int or not 0 <= i < rule_count for i in match.rules
-            ):
+            if any(type(i) is not int or not 0 <= i < rule_count for i in match.rules):
                 continue
             matches[match.item] = match
         return matches
