@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 import json
+import re
 from threading import Lock
 from typing import TYPE_CHECKING, Protocol
 
@@ -29,6 +31,62 @@ UNCLEAR_MESSAGE = (
     "공개할 정보와 허용 여부를 구체적으로 작성해 주세요."
 )
 
+_CATCH_ALL_TARGETS = frozenset(
+    {
+        "그 외 정보",
+        "그외정보",
+        "나머지 정보",
+        "나머지",
+        "other information",
+        "all other information",
+    }
+)
+_NORM_STRIP_RE = re.compile(r"[\s\"'`()\[\]{}.,:/\-_]+")
+
+
+def _normalize_rule_key(text: str | None) -> str:
+    if not text:
+        return ""
+    return _NORM_STRIP_RE.sub("", text.strip().casefold())
+
+
+def _is_catch_all_rule(rule: Rule) -> bool:
+    if rule.scope != "category":
+        return False
+    norm_target = rule.target.strip().casefold()
+    norm_compact = _normalize_rule_key(rule.target)
+    if norm_target in _CATCH_ALL_TARGETS or norm_compact in _CATCH_ALL_TARGETS:
+        return True
+    detect_en = (rule.detect_en or "").strip().casefold()
+    return detect_en.startswith("other standard personal information")
+
+
+def _find_direct_conflicts(rules: list[Rule]) -> list[str]:
+    """같은 범위(scope)와 동일 대상에 allow·deny가 함께 나온 직접 모순 대상 목록 반환."""
+    actions_by_key: dict[tuple[str, str], set[str]] = defaultdict(set)
+    display_by_key: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for rule in rules:
+        t_key = _normalize_rule_key(rule.target)
+        if t_key:
+            key = (rule.scope, f"t:{t_key}")
+            actions_by_key[key].add(rule.action)
+            display_by_key[key].append(rule.target.strip())
+        d_key = _normalize_rule_key(rule.detect_en)
+        if d_key:
+            key = (rule.scope, f"d:{d_key}")
+            actions_by_key[key].add(rule.action)
+            display_by_key[key].append(rule.target.strip())
+
+    conflicts: list[str] = []
+    seen: set[str] = set()
+    for key, actions in actions_by_key.items():
+        if {"allow", "deny"}.issubset(actions):
+            first_label = next((lbl for lbl in display_by_key[key] if lbl), "")
+            if first_label and first_label not in seen:
+                seen.add(first_label)
+                conflicts.append(first_label)
+    return conflicts
+
 
 class _RunChat(Protocol):
     chat_id: int
@@ -53,7 +111,7 @@ class RulesInterpretationError(ValueError):
 
 
 class PrivacySettings:
-    """모델이 의미와 우선순위를 판단하고 서버는 결과 구조를 검증한다."""
+    """모델이 규칙 매칭과 해석을 수행하고 서버가 충돌 검증과 우선순위 판정을 맡는다."""
 
     def __init__(
         self, chat_manager: _SettingsStore, local_llm_runner: LocalLLMRunner
@@ -129,6 +187,19 @@ class PrivacySettings:
                 recovered=True,
             )
             raise RulesInterpretationError(UNCLEAR_MESSAGE)
+        conflicts = _find_direct_conflicts(result)
+        if conflicts:
+            log_diagnostic(
+                self._chat_manager,
+                None,
+                describe_error(model_failure("conflict", ErrorStage.PARSE_RULES)),
+                recovered=True,
+            )
+            targets = ", ".join(conflicts)
+            raise RulesInterpretationError(
+                f"같은 대상({targets})에 공개 허용과 금지가 함께 설정되어 있습니다. "
+                "충돌하는 규칙을 수정해 주세요."
+            )
         return [rule.model_copy(deep=True) for rule in result]
 
     def save(self, text: str) -> SaveResult:
@@ -149,14 +220,34 @@ class PrivacySettings:
                 message="설정을 저장했습니다. 다음 실행부터 적용됩니다.",
             )
 
+    def select_rule(self, match: RuleMatch | None, rules: list[Rule]) -> int | None:
+        """매칭된 규칙 목록에서 item > category > catch-all 순(같은 계층 내 deny 우선)으로 최종 규칙 번호 선택."""
+        if not isinstance(match, RuleMatch) or not match.rules:
+            return None
+        if any(type(i) is not int or not 0 <= i < len(rules) for i in match.rules):
+            return None
+        indices = list(dict.fromkeys(match.rules))
+        item_tier = [i for i in indices if rules[i].scope == "item"]
+        cat_tier = [
+            i
+            for i in indices
+            if rules[i].scope == "category" and not _is_catch_all_rule(rules[i])
+        ]
+        catch_tier = [
+            i
+            for i in indices
+            if rules[i].scope == "category" and _is_catch_all_rule(rules[i])
+        ]
+        tier = item_tier or cat_tier or catch_tier
+        if not tier:
+            return None
+        deny_indices = [i for i in tier if rules[i].action == "deny"]
+        return min(deny_indices) if deny_indices else min(tier)
+
     def is_allowed(self, match: RuleMatch | None, rules: list[Rule]) -> bool:
-        """모델이 최종 선택한 규칙만 참조한다. 미대응이나 복수 선택은 금지다."""
-        if not isinstance(match, RuleMatch) or len(match.rules) != 1:
-            return False
-        index = match.rules[0]
-        if type(index) is not int or not 0 <= index < len(rules):
-            return False
-        return rules[index].action == "allow"
+        """우선순위 판정 결과 최종 선택된 규칙의 허용 여부를 반환한다."""
+        winner = self.select_rule(match, rules)
+        return winner is not None and rules[winner].action == "allow"
 
     def apply_to_table(
         self, run_id: int, pd_table: PDTable, setting: PrivacySetting | None = None
@@ -216,10 +307,15 @@ class PrivacySettings:
                 matches = self._valid_matches(result, len(pd_table), len(setting.rules))
                 for index, match in matches.items():
                     item = decisions[index]
-                    item.allowed = self.is_allowed(match, setting.rules)
-                    item.allowed_by = "setting" if match.rules else "none"
-                    if match.rules and item.pd_id is not None:
-                        applied[item.pd_id] = match.rules[0]
+                    winner = self.select_rule(match, setting.rules)
+                    if winner is None:
+                        item.allowed = False
+                        item.allowed_by = "none"
+                    else:
+                        item.allowed = setting.rules[winner].action == "allow"
+                        item.allowed_by = "setting"
+                        if item.pd_id is not None:
+                            applied[item.pd_id] = winner
         self._chat_manager.update_pd_allowed(chat_id, decisions)
         # 저장 실패 시 메모리에서만 허용되는 상태를 방지한다.
         for item, decision in zip(pd_table, decisions, strict=True):
@@ -245,7 +341,7 @@ class PrivacySettings:
                 matches.pop(match.item, None)
                 continue
             seen.add(match.item)
-            if len(match.rules) > 1 or any(
+            if any(
                 type(i) is not int or not 0 <= i < rule_count for i in match.rules
             ):
                 continue

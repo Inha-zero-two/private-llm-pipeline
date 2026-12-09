@@ -168,6 +168,66 @@ def test_parse_separates_unavailable_and_stopped() -> None:
         privacy.parse_rules("나이는 공개")
 
 
+def test_parse_rejects_direct_same_scope_conflict_and_synonyms() -> None:
+    privacy, _, _ = make(
+        ok(
+            [
+                Rule(target="나이", scope="category", action="allow", detect_en="Age"),
+                Rule(target="나이", scope="category", action="deny", detect_en="Age"),
+            ]
+        ),
+        ok(
+            [
+                Rule(
+                    target="전화번호",
+                    scope="category",
+                    action="allow",
+                    detect_en="Phone numbers",
+                ),
+                Rule(
+                    target="휴대폰 번호",
+                    scope="category",
+                    action="deny",
+                    detect_en="Phone numbers",
+                ),
+            ]
+        ),
+    )
+    with pytest.raises(RulesInterpretationError, match="충돌하는 규칙"):
+        privacy.parse_rules("나이는 공개해도 되고 나이는 보내지 마")
+    with pytest.raises(RulesInterpretationError, match="충돌하는 규칙"):
+        privacy.parse_rules("전화번호는 허용하고 휴대폰 번호는 금지해")
+
+
+def test_parse_allows_scoped_exceptions_catch_all_and_distinct_topics() -> None:
+    scoped_rules = [
+        PHONE_DENY,
+        Rule(
+            target="010-9999-0000",
+            scope="item",
+            action="allow",
+            detect_en="The phone number 010-9999-0000",
+        ),
+    ]
+    catch_all_rules = [
+        Rule(
+            target="청명상사 관련 정보",
+            scope="category",
+            action="deny",
+            detect_en="Information related to 청명상사",
+        ),
+        Rule(
+            target="그 외 정보",
+            scope="category",
+            action="allow",
+            detect_en="Other standard personal information (categories 0-2 only) not covered by deny rules",
+        ),
+    ]
+    privacy, _, _ = make(ok(scoped_rules), ok(catch_all_rules))
+    assert privacy.parse_rules("전화번호는 금지하지만 010-9999-0000은 공개해도 돼") == scoped_rules
+    assert privacy.parse_rules("청명상사는 가리고 나머지는 전송해도 무방해") == catch_all_rules
+
+
 # 저장과 조회 (save, load, load_rules)
 
 
@@ -189,6 +249,26 @@ def test_save_interpretation_failure_keeps_previous_setting() -> None:
     assert result.message == UNCLEAR_MESSAGE
     assert result.rules == [PHONE_DENY]  # 기존 규칙을 돌려준다
     assert store.saved == []  # 저장하지 않는다
+    assert privacy.setting_id == 1
+
+
+def test_save_direct_conflict_keeps_previous_setting() -> None:
+    store = FakeStore(setting(1, [AGE_ALLOW], "나이는 공개"))
+    privacy, store, _ = make(
+        ok(
+            [
+                Rule(target="나이", scope="category", action="allow", detect_en="Age"),
+                Rule(target="나이", scope="category", action="deny", detect_en="Age"),
+            ]
+        ),
+        store=store,
+    )
+    privacy.load_rules()
+    result = privacy.save("나이는 공개하고 나이는 금지해")
+    assert result.ok is False
+    assert "나이" in result.message
+    assert result.rules == [AGE_ALLOW]
+    assert store.saved == []
     assert privacy.setting_id == 1
 
 
@@ -235,7 +315,7 @@ def test_load_past_setting_does_not_change_current_id() -> None:
         (RuleMatch(item=0, rules=[0]), True),  # 허용 규칙 선택
         (RuleMatch(item=0, rules=[1]), False),  # 금지 규칙 선택
         (RuleMatch(item=0, rules=[]), False),  # 미대응
-        (RuleMatch(item=0, rules=[0, 1]), False),  # 복수 선택
+        (RuleMatch(item=0, rules=[0, 1]), False),  # 같은 category 계층 충돌 시 deny 우선
         (RuleMatch(item=0, rules=[5]), False),  # 범위 밖 규칙 번호
         (None, False),
     ],
@@ -243,6 +323,41 @@ def test_load_past_setting_does_not_change_current_id() -> None:
 def test_is_allowed(match: RuleMatch | None, expected: bool) -> None:
     privacy, _, _ = make()
     assert privacy.is_allowed(match, [AGE_ALLOW, PHONE_DENY]) is expected
+
+
+def test_select_rule_and_is_allowed_follow_three_tier_precedence() -> None:
+    privacy, _, _ = make()
+    rules = [
+        PHONE_DENY,  # 0: category deny
+        Rule(target="010-9999-0000", scope="item", action="allow"),  # 1: item allow
+        Rule(target="회사 이름", scope="category", action="allow"),  # 2: category allow
+        Rule(target="청명상사", scope="item", action="deny"),  # 3: item deny
+        Rule(target="숫자와 날짜", scope="category", action="allow"),  # 4: category allow
+        Rule(target="프로젝트 에코 관련 정보", scope="category", action="deny"),  # 5: category deny
+        Rule(
+            target="그 외 정보",
+            scope="category",
+            action="allow",
+            detect_en="Other standard personal information (categories 0-2 only) not covered by deny rules",
+        ),  # 6: catch-all allow
+    ]
+    # 1순위(item) > 2순위(category): 구체 항목 허용이 넓은 종류 금지를 이김
+    assert privacy.select_rule(RuleMatch(item=0, rules=[0, 1]), rules) == 1
+    assert privacy.is_allowed(RuleMatch(item=0, rules=[0, 1]), rules) is True
+    # 1순위(item) > 2순위(category): 구체 항목 금지가 넓은 종류 허용을 이김
+    assert privacy.select_rule(RuleMatch(item=0, rules=[2, 3]), rules) == 3
+    assert privacy.is_allowed(RuleMatch(item=0, rules=[2, 3]), rules) is False
+    # 2순위 내 충돌: 같은 category 계층에서는 deny 우선
+    assert privacy.select_rule(RuleMatch(item=0, rules=[4, 5]), rules) == 5
+    assert privacy.is_allowed(RuleMatch(item=0, rules=[4, 5]), rules) is False
+    # 2순위 > 3순위(catch-all): 명시적 category/item 규칙이 '그 외 정보'를 이김
+    assert privacy.select_rule(RuleMatch(item=0, rules=[5, 6]), rules) == 5
+    assert privacy.select_rule(RuleMatch(item=0, rules=[1, 6]), rules) == 1
+    assert privacy.select_rule(RuleMatch(item=0, rules=[6]), rules) == 6
+    # item 계층 내 충돌 시에도 deny 우선
+    assert privacy.select_rule(RuleMatch(item=0, rules=[1, 3]), rules) == 3
+    # 범위 밖 규칙 번호가 하나라도 섞이면 무효 처리
+    assert privacy.select_rule(RuleMatch(item=0, rules=[1, 99]), rules) is None
 
 
 # 실행 시작 시 적용 (apply_to_table)
@@ -321,3 +436,35 @@ def test_apply_save_failure_keeps_memory_denied() -> None:
     with pytest.raises(RuntimeError):
         privacy.apply_to_table(5, pd_table)
     assert not any(i.allowed for i in pd_table)  # 메모리에서만 허용되는 상태 없음
+
+
+def test_apply_resolves_multi_matches_including_category_3_exceptions() -> None:
+    rules = [
+        PHONE_DENY,  # 0
+        Rule(target="010-9999-0000", scope="item", action="allow"),  # 1
+        Rule(target="비법 드레싱 재료와 비율", scope="category", action="deny"),  # 2
+        Rule(target="올리브유", scope="item", action="allow"),  # 3
+        Rule(target="숫자와 날짜", scope="category", action="allow"),  # 4
+    ]
+    store = FakeStore(setting(1, rules))
+    pd_table = [
+        PDItem(pd_id=21, text="010-9999-0000", category=0),
+        PDItem(pd_id=22, text="010-1234-5678", category=0),
+        PDItem(pd_id=23, text="올리브유", category=3),
+        PDItem(pd_id=24, text="43%", category=3),
+    ]
+    matches = [
+        RuleMatch(item=0, rules=[0, 1]),  # 전화번호 금지 + 010-9999-0000 허용 -> item allow 승(1)
+        RuleMatch(item=1, rules=[0]),     # 일반 전화번호 -> category deny(0)
+        RuleMatch(item=2, rules=[2, 3]),  # Cat 3이지만 명시 item allow 예외 허용 승(3)
+        RuleMatch(item=3, rules=[2, 4]),  # Cat 3 + 같은 category 계층 충돌 -> deny 승(2)
+    ]
+    privacy, store, _ = make(ok(matches), store=store)
+    applied = privacy.apply_to_table(9, pd_table)
+    assert applied == {21: 1, 22: 0, 23: 3, 24: 2}
+    assert [(i.allowed, i.allowed_by) for i in pd_table] == [
+        (True, "setting"),
+        (False, "setting"),
+        (True, "setting"),
+        (False, "setting"),
+    ]
