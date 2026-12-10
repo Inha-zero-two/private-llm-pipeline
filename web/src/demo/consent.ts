@@ -4,7 +4,7 @@
 //   언급하지 않은 항목은 공개하지 않는다 (기본 금지). "나머지는 공개해"처럼 따로 정할 수 있다.
 
 import { josa } from '@/lib/josa'
-import type { ConsentDecision, ConsentItem } from '@/types'
+import { consentItemName, type ConsentDecision, type ConsentItem } from '@/types'
 
 export type ConsentInterpretation =
   { ok: true; decisions: ConsentDecision[] } | { ok: false; message: string }
@@ -78,6 +78,8 @@ export async function interpretConsent(
 /** 답변 예시. 예: "나이는 공개하고 직장은 공개하지 마" */
 export function example(items: ConsentItem[]) {
   const [first, second] = items
-  if (!second) return `${josa(first.label, '은/는')} 공개해도 돼`
-  return `${josa(first.label, '은/는')} 공개하고 ${josa(second.label, '은/는')} 공개하지 마`
+  const firstName = consentItemName(first)
+  if (!second) return `${josa(firstName, '은/는')} 공개해도 돼`
+  const secondName = consentItemName(second)
+  return `${josa(firstName, '은/는')} 공개하고 ${josa(secondName, '은/는')} 공개하지 마`
 }

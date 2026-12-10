@@ -1,4 +1,4 @@
-import type { ConsentRecord, ConsentRequest, Turn } from '@/types'
+import { consentItemName, type ConsentRecord, type ConsentRequest, type Turn } from '@/types'
 import { monitorTurn } from './monitoring'
 import styles from './RunLogPanel.module.css'
 
@@ -8,7 +8,7 @@ export function ConsentHistory({ records }: { records: ConsentRecord[] }) {
       {records.map((record, i) => (
         <li key={i}>
           {record.kind === 'cancelled' ? (
-            <>요청 취소: {record.items.map((item) => item.label).join(', ')}</>
+            <>요청 취소: {record.items.map(consentItemName).join(', ')}</>
           ) : (
             <>
               <q>{record.answer}</q>
@@ -66,7 +66,7 @@ export function RunLogPanel({ turns, consent, demo }: Props) {
               </dl>
               {turn.running && consent && (
                 <p className={styles.muted}>
-                  동의 대기: {consent.items.map((item) => item.label).join(', ')}
+                  동의 대기: {consent.items.map(consentItemName).join(', ')}
                 </p>
               )}
               <details>

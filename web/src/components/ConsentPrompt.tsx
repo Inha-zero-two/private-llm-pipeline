@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ConsentReply } from '@/backend'
 import { example } from '@/demo/consent'
 import { josa } from '@/lib/josa'
-import { CATEGORY_LABEL, type ConsentRequest } from '@/types'
+import { CATEGORY_LABEL, consentItemName, type ConsentRequest } from '@/types'
 import { ShieldIcon } from './icons'
 import styles from './ConsentPrompt.module.css'
 
@@ -20,7 +20,7 @@ export function ConsentPrompt({ request, onAnswer }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const labels = request.items.map((item) => item.label)
+  const labels = request.items.map(consentItemName)
   const question = `${labels.slice(0, -1).join(', ')}${labels.length > 1 ? ', ' : ''}${josa(labels.at(-1)!, '을/를')}`
 
   const submit = async (answer: string) => {

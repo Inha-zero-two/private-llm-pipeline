@@ -21,6 +21,13 @@ export type ConsentItem = {
   category: PDCategory
 }
 
+/** 동의 문구·예시에 쓸 항목 표시 이름. label이 단순 종류명('속성정보' 등)이면 실제 원문(text)을 쓴다. */
+export function consentItemName(item: ConsentItem): string {
+  const label = item.label.trim()
+  if (label && label !== CATEGORY_LABEL[item.category]) return label
+  return item.text.trim() || label
+}
+
 /** 추가 개인정보 공개 요청 */
 export type ConsentRequest = {
   /** 서버의 동의 요청 ID (데모에는 없음) */
