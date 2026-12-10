@@ -13,7 +13,6 @@ from app.privacy.pd_detector import PDItem
 if TYPE_CHECKING:
     from app.runtime.local_llm_runner import LocalLLMRunner
 
-CHUNK_SIZE = 8
 _CJK_RE = re.compile(r"[\uAC00-\uD7A3\u3130-\u318F\u4E00-\u9FFF\u3040-\u30FF]")
 _HANGUL_2_RE = re.compile(r"^[\uAC00-\uD7A3]{2}$")
 _PERSON_PARTICLE_RE = r"(?:에게|한테|씨)(?![\uAC00-\uD7A3])"
@@ -94,7 +93,7 @@ class LeakGuard:
         """요청문에 금지 개인정보가 드러났는지 검사.
 
         검사 대상(비허용 항목)이 없으면 모델 없이 통과.
-        결정론적 일치 항목은 즉시 적발해 제외하고 나머지 항목만 청크 단위로 모델 검사.
+        코드 기반 원문 일치로 먼저 적발한 항목은 빼고 남은 항목 전체를 한 번에 모델 검사.
         형식 오류·출력 한도·잘못된 번호는 passed=False, hits=[] (설계서 3.3).
         중지·연결·시간 초과·입력 한도·설정 오류는 예외로 전달.
         """
@@ -127,10 +126,9 @@ class LeakGuard:
             else:
                 remaining_items.append(item)
 
-        # 4. 남은 항목을 CHUNK_SIZE(8)개씩 분할해 번호 목록 + 요청문으로 모델 호출
-        for start in range(0, len(remaining_items), CHUNK_SIZE):
-            chunk = remaining_items[start : start + CHUNK_SIZE]
-            guard_input = self.build_guard_input(request_text, chunk)
+        # 4. 남은 항목 전체에 0부터 번호 목록 + 요청문으로 모델 1회 호출
+        if remaining_items:
+            guard_input = self.build_guard_input(request_text, remaining_items)
             hit_idx, ok, *_, reason = self._runner.request(
                 run_id, guard_input, PromptIdx.GUARD, chat_id
             )
@@ -140,11 +138,11 @@ class LeakGuard:
                 raise model_failure(reason, ErrorStage.GUARD)
             if not isinstance(hit_idx, list):
                 return GuardResult(passed=False, hits=[])
-            chunk_result = self.to_guard_result(hit_idx, chunk)
-            if not chunk_result.passed and not chunk_result.hits:
-                # 뒤쪽 청크가 형식 실패면 앞 청크 결과만으로 고치지 않고 실패 처리
+            llm_result = self.to_guard_result(hit_idx, remaining_items)
+            if not llm_result.passed and not llm_result.hits:
+                # 모델 형식이 깨지면 앞선 코드 일치 결과만으로 넘기지 않고 실패 처리
                 return GuardResult(passed=False, hits=[])
-            hit_id_set.update(chunk_result.hits)
+            hit_id_set.update(llm_result.hits)
 
         ordered_hits: list[int] = []
         for item in target_items:

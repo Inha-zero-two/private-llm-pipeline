@@ -1,4 +1,4 @@
-"""Tests for LeakGuard deterministic pre-filter, chunking, input formatting, and DETECT parser repair."""
+"""Tests for LeakGuard deterministic pre-filter, single-call check, input formatting, and DETECT parser repair."""
 
 from __future__ import annotations
 
@@ -55,12 +55,9 @@ def test_deterministic_match_avoids_subword_false_positives_and_all_hit_skips_ll
     runner.request.assert_not_called()
 
 
-def test_chunked_guard_splits_long_lists_and_remaps_ids() -> None:
+def test_guard_checks_all_remaining_items_in_single_call_and_remaps_ids() -> None:
     runner = Mock()
-    runner.request.side_effect = [
-        ([1, 7], True, 10, 5, "stop"),
-        ([2], True, 10, 5, "stop"),
-    ]
+    runner.request.return_value = ([1, 7, 10], True, 10, 5, "stop")
     guard = LeakGuard(runner)
     table = [
         {
@@ -74,12 +71,10 @@ def test_chunked_guard_splits_long_lists_and_remaps_ids() -> None:
     res = guard.detect(1, "Clean generic summary request.", table)
     assert res.passed is False
     assert res.hits == [101, 107, 110]
-    assert runner.request.call_count == 2
-    chunk1 = runner.request.call_args_list[0].args[1]
-    chunk2 = runner.request.call_args_list[1].args[1]
-    assert "0. EntityUnmatched0" in chunk1 and "7. EntityUnmatched7" in chunk1
-    assert "8. EntityUnmatched8" not in chunk1
-    assert "0. EntityUnmatched8" in chunk2 and "3. EntityUnmatched11" in chunk2
+    assert runner.request.call_count == 1
+    sent = runner.request.call_args.args[1]
+    assert "0. EntityUnmatched0" in sent
+    assert "11. EntityUnmatched11" in sent
 
 
 def test_build_guard_input_strips_kind_brackets() -> None:
@@ -196,23 +191,15 @@ def test_guard_format_or_index_failure_returns_unpassed_without_hits(
     assert res.hits == []
 
 
-def test_chunk2_format_failure_is_not_masked_by_chunk1_hits() -> None:
+def test_llm_format_failure_is_not_masked_by_deterministic_hits() -> None:
     runner = Mock()
-    runner.request.side_effect = [
-        ([0], True, 10, 5, "stop"),
-        (None, False, 10, 5, "parse_failed"),
-    ]
+    runner.request.return_value = (None, False, 10, 5, "parse_failed")
     guard = LeakGuard(runner)
     table = [
-        {
-            "pd_id": 100 + i,
-            "text": f"EntityUnmatched{i}",
-            "category": 2,
-            "allowed": False,
-        }
-        for i in range(10)
+        {"pd_id": 100, "text": "당뇨", "category": 1, "allowed": False},
+        {"pd_id": 101, "text": "EntityUnmatched", "category": 2, "allowed": False},
     ]
-    res = guard.detect(1, "Clean generic summary request.", table)
+    res = guard.detect(1, "당뇨 식단 관리 질문을 드립니다.", table)
     assert res.passed is False
     assert res.hits == []
-    assert runner.request.call_count == 2
+    assert runner.request.call_count == 1
