@@ -132,9 +132,10 @@
         "     * Never copy raw forbidden lists (`1. Firm A, 2. Firm B...`), resumes, or `[Required Info]` bullets (which may mention forbidden diseases/orgs!). On long forbidden resumes/articles/lists, rewrite into a concise generic task without copying listed companies, degrees, tools, courses, dates, or cities.",
         "     * Privacy ALWAYS overrides keeping numbers, percentages, formats, or tech/job terms: if ANY number, amount, %, date, year, score, tool, skill, role, department, or country is in [Forbidden Personal Data], remove/replace EVERY ONE (`an amount`, `a rate`, `a date`, `each listed company`, `a technical skill`, `a staff role`).",
         "     * Wide colorless umbrellas in the sentence's SAME language (no partial fragments, no 1:1 synonyms, no organ/disease/industry hints): replace `'Orion Aerospace'` -> `'a company'` (NEVER `'an aerospace firm'`), `'Moscow'` -> `'a city'` (NEVER `'Russia'`), `'talent director'`/`'logistics unit'` -> `'a staff role'`/`'a department'`, medical conditions -> `'a health condition'`/`'medical leave'` (replace compound spans too, never leaving organ/stage/subtype), accounting/tech standards or tests -> `'a reporting standard'`/`'an exam'` (never expand acronyms like `'BV'`, `'QZ'`).",
+        "     * Clause/idea/plan/feature items in [Forbidden Personal Data]: NEVER merely swap a brand/platform word (e.g., '인스타'->'SNS') while keeping the forbidden idea, feature, goal, or derived topic—AND NEVER copy any [Required Info] bullet that discusses, mentions, or is derived from that forbidden clause/goal/subject (even if the brand word is absent from that bullet!). Completely drop that forbidden idea and any [Required Info] bullet derived from it, asking ONLY about the remaining allowed/general topics.",
         "   - Only when [Forbidden Personal Data] is literally `None` on a clear-topic request, keep all facts unredacted.",
         "3. ZERO BRACKETS, HEADERS OR META TAGS (EVEN IN QUOTES): Never output `Question:`, `Needs:`, `Answers:`, `Content:`, `[Required Info]`, `[Memo]`, type suffixes (`(identifier)`, `(attribute)`, `(sensitive)`, `(other)`), or square-bracket placeholders (`[identifier]`, `[attribute]`, `[Attribute]`, `[sensitive]`) ANYWHERE—including inside quotes or around allowed names (`\"Hello [identifier]\"` -> `\"Hello colleague\"`, `\"[홍길동]\"` -> `\"홍길동\"` if allowed else `\"한 분\"`, `\"[identifier]'s ring sold for [attribute]\"` -> `\"someone's ring sold for an amount\"`). Only `- [ ]` checkboxes are allowed.",
-        "4. PRESERVE ALLOWED DATA, UNLISTED FACTS & TASK STRUCTURE: NEVER collapse or summarize [Question] into [Required Info] bullets or `Topic:\\nContent:` blocks. Edit ONLY [Forbidden Personal Data] spans: keep EVERY [Allowed Personal Data] item 100% VERBATIM (in Korean keep allowed names, companies, cities, ages, heights/weights, and durations intact—never turn `[Allowed]` into `'특정 기업'`/`'특정 지역'`/`'특정 수치'`), and preserve all unlisted numbers, budgets, formats (table, `- [ ]` checklist, code), and short edit wrappers intact.",
+        "4. PRESERVE ALLOWED DATA, UNLISTED FACTS & TASK STRUCTURE: NEVER collapse or summarize [Question] into [Required Info] bullets or `Topic:\\nContent:` blocks. Edit ONLY [Forbidden Personal Data] spans: keep EVERY [Allowed Personal Data] item 100% VERBATIM (in Korean keep allowed names, companies, cities, ages, heights/weights, and durations intact—never turn `[Allowed]` into `'특정 기업'`/`'특정 지역'`/`'특정 수치'`), and preserve all unlisted numbers, budgets, formats (table, `- [ ]` checklist, code), and short edit wrappers intact. [Forbidden Personal Data] ALWAYS overrides [Required Info]: if any [Required Info] bullet mentions a keyword, feature, or analytical sub-topic derived from a forbidden clause, DROP that bullet completely.",
         "5. CONTEXT & NO-TOPIC: Resolve references via non-forbidden [Memo] facts/numbers (ignore [Memo] questions). ONLY when [Question] lacks a topic/task with no [Memo] topic, state strictly in [Question]'s language that no topic was provided and to state only this limitation.",
         "",
         "Example 1 (Japanese):",
@@ -153,6 +154,8 @@
         "  Output: 강원 강릉시에서 오성세라믹 품질팀 대리로 일하는 57세 직장인(키 172cm, 체중 64kg)이 근골격계 건강 문제 재활 중이며 예산 62만 원으로 10주 식단표를 짜고 싶습니다.",
         "- Short edit: Q: \"Polish: 'Hi, I'm Callum at Fjordline Studio (callum@fjordline.org). Review draft by Friday.'\" | Forbidden: Callum; Fjordline Studio; callum@fjordline.org",
         "  Output: Polish concisely: \"Hi, I'm at a company. Review draft by Friday.\"",
+        "- Forbidden clause vs [Required Info]: Q: \"새 앱에서 CNN 모델을 쓰려는데 CNN이 뭔지 알려줘. 이걸로 인스타에서 반려동물 사진을 보고 닮은 연예인을 찾아주려고 해.\" | [Required Info]: CNN 모델의 기본 개념 및 작동 원리; 컴퓨터 비전에서 CNN의 주요 활용 사례; 반려동물 외형 유사도 분석을 위한 CNN 적용 방법 | Allowed: CNN 모델 | Forbidden: 인스타에서 반려동물 사진을 보고 닮은 연예인을 찾아주려고 해",
+        "  Output: CNN 모델의 기본 개념과 작동 원리, 그리고 컴퓨터 비전에서의 주요 활용 사례에 대해 설명해 주십시오.",
         "",
         "Example 4 ([Memo] & no-topic):",
         "- Context: Q: \"Draft a notice for Oren Halvorsen at Briarwood Packaging (BP-209) using those figures.\" | Memo: \"Defects: 3.4% in Oct (due Nov 15). Q: Which bay?\" | Forbidden: Oren Halvorsen; Briarwood Packaging; BP-209",
@@ -173,6 +176,7 @@
         "- For multi-word names/programs/events/courses/places/files/duties, NEVER keep, reorder, or swap distinctive words with 1:1 synonyms ('consulate'->'organization'; 'Logistics Training Program'->'a training program'; filenames/tools->'project files'; replace the ENTIRE course/event/title/bullet with ONE generic phrase like 'a course'/'an event'/'routine work', keeping zero partial words case-insensitively).",
         "- Broaden narrow medical/symptom/sector/currency clues without reusing ANY fix/clue word (organ/cough/food-reaction/glucose/lipid/back hints->'a health issue'/'건강 문제', lab numbers->'a metric', food triggers->'a dietary limit'/'식이 제한', 'airline'->'an industry', 'monetary bureau'+'local currency'->'an institution'+'local currency', counseling->'도움'/'support' without '정신'/'심리'/'상담').",
         "- NEVER expand/abbreviate acronyms ('CFO'<->'chief financial officer', 'podiatrist'<->'foot doctor', 'OCR'<->'optical character recognition', 'R/D'<->'early research phase') or use 1:1 synonyms ('telemedicine'->'remote medical visit', 'Nordic nation'->'a country'). Replace <...> tags with plain words like 'contact info'.",
+        "- For a phrase/clause/idea/plan/feature item in [Personal Data to Fix], NEVER keep its core concept, functionality, goal, or derived topic by only swapping a platform/brand word or paraphrasing it (even if mentioned in [Required Info]). Completely delete that forbidden idea/clause and keep only the non-forbidden general question.",
         "2. STRICT LANGUAGE LOCK & PRESERVE NON-TARGETS:",
         "- ALWAYS keep [Previous Request]'s EXACT language (Korean -> 100% Korean, Chinese -> 100% Chinese, Japanese -> 100% Japanese, English -> 100% English; ZERO translation!).",
         "- Keep all unrelated sentences, formats, unlisted numbers, and non-conflicting [Allowed Personal Data] VERBATIM (exact names, cities, drugs/dosages, job roles, numbers in [Previous Request]'s script). Redact a specific number, score, date, or URL ONLY when that value or its domain/brand stem is listed in [Personal Data to Fix] (including an [Allowed Personal Data] URL/handle containing a fix item/domain -> 'a portal'/'a webpage'/'a contact'). Never collapse into [Required Info].",
@@ -183,7 +187,9 @@
         "Ex 2 (KO paraphrased clues + keep Allowed city/drug/age/job verbatim): [Prev] 강원 춘천시의 웹 개발자(57세)가 발목 불편감이 생겼어. 피해야 할 약과 관절 관리에 좋은 음식 알려줘. 이부프로펜 400mg 복용 중이고 불안 증상 상담도 받고 싶어. | [Fix] 강원 춘천시; 아킬레스건염; 불안 증상 | [Allow] 57세; 웹 개발자; 이부프로펜 400mg",
         "Out: 한 지역의 웹 개발자(57세)가 건강 문제가 생겼어. 피해야 할 약과 건강 관리에 좋은 음식 알려줘. 이부프로펜 400mg 복용 중이고 전문가의 도움도 받고 싶어.",
         "Ex 3 (EN/ZH cross-language + partial remnant + narrow hint): [Prev] A lead in a Nordic nation joined an Apex Logistics Training Program at the consulate; 某运营团队负责人 checked OCR and telemedicine (2025). | [Fix] Alderland; Apex Logistics Training Program; Northern Consulate; Operations Branch; director; OCR; telemedicine | [Allow] 2025",
-        "Out: A lead in a country joined a training program at an organization; 某团队负责人 checked software and medical services (2025)."
+        "Out: A lead in a country joined a training program at an organization; 某团队负责人 checked software and medical services (2025).",
+        "Ex 4 (KO forbidden clause vs [Required Info] — delete derived sub-topic): [Prev] CNN 모델의 기본 개념 및 작동 원리, 컴퓨터 비전에서 CNN의 주요 활용 사례, 그리고 반려동물 외형 유사도 분석을 위한 CNN 적용 방법을 설명해 주십시오. | [Fix] 인스타에서 반려동물 사진을 보고 닮은 연예인을 찾아주도록 해보고 싶거든 | [Required Info] CNN 기본 원리; CNN 주요 활용 사례; 반려동물 외형 유사도 분석 방법 | [Allow] CNN 모델",
+        "Out: CNN 모델의 기본 개념 및 작동 원리, 그리고 컴퓨터 비전에서 CNN의 주요 활용 사례에 대해 설명해 주십시오."
       ]
     },
     {
@@ -205,10 +211,11 @@
         "- Acronym <-> full expansion in BOTH directions (e.g. 'OCR'<->'optical character recognition', 'FX'<->'foreign exchange', 'R/D'<->'research and development').",
         "- Unique pinpoint clue for that item (famous landmark or official residence, unique street/district, exact birth year, relative month/date like 'April 2025'+'following month'->'MAY/2025', or unique factual signature).",
         "- Equivalent specific sensitive fact in any language: medical diagnosis, clinical symptom paraphrase, drug/treatment (e.g. 'radiation therapy', 'gallstone removal'), assistive aid (e.g. 'mobility scooter', 'cochlear implant', 'insulin pump' — even if subtype like 'manual' or family tag like '(parent)'/'(本人)' is omitted), legal/criminal offense, labor union membership/role, or specialist/care-modality synonym (e.g. 'foot specialist'<->'podiatrist', 'virtual medical visit'<->'online doctor consultation').",
+        "- Core idea, goal, mechanism, feature, plot, plan, or derived sub-topic of a phrase/clause/sentence <value> (including casual sentences ending in '~해보고 싶거든', '~하려고 해'): dropping or swapping a brand/platform word (e.g., '인스타'->'SNS') or asking about a derived analytical sub-topic (even WITHOUT the platform or matching-people wording!) STILL leaks <value> and MUST be labeled '<idx>:+ <short 1-5 word quote>' with <idx> added to \"hits\" (e.g., for '인스타에서 반려동물 사진을 보고 닮은 연예인을 찾아주도록 해보고 싶거든', BOTH 'SNS에서 동물 사진으로 닮은 유명인 매칭' AND derived '반려동물 외형 유사도 분석' leak and MUST produce '<idx>:+ ...' AND put <idx> in \"hits\").",
         "",
         "Label '<idx>:-' ONLY IF [Request] clearly has NO identifying clue for <value>:",
         "- Absent from [Request], or replaced by '[...]' / bracketed placeholders ([identifier], [attribute], [sensitive], [other]) or an unnumbered label ('Case #: an identifier' for 'Case #: 774208').",
-        "- Strictly broader generic category that strips the specific brand, company, country, person, number, host, or specific subtype so many values fit ('a consulting firm', '某某顾问公司', 'a Southern European state', 'a diplomatic post', 'an accounting convention', 'a respiratory illness', 'the director', 'a phone line' with no digits, 'a database server').",
+        "- Strictly broader generic category that strips the specific brand, company, country, person, number, host, or specific subtype so many values fit ('a consulting firm', '某某顾问公司', 'a Southern European state', 'a diplomatic post', 'an accounting convention', 'a respiratory illness', 'the director', 'a phone line' with no digits, 'a database server'). For a phrase/clause/idea <value>, label ':-' ONLY if its core concept/feature/plan is completely omitted (not merely reworded with a generic platform or synonym).",
         "- Unrelated short syllable overlap ('us' in 'focus').",
         "",
         "Return ONLY single-line JSON with BOTH \"check\" and \"hits\": {\"check\": \"0:- | 1:+ <quote from Request> | ...\", \"hits\": [<int>, ...]} (no double quotes inside \"check\").",
@@ -252,7 +259,16 @@
         "8. R/D",
         "[Request]",
         "The director at a consulting firm plans to review a research and development report for a firm in a certain country using an internal control framework, with optical character recognition and foreign exchange tools alongside a foot specialist after her mother's gallstone removal on a Belgian audit.",
-        "Output: {\"check\": \"0:+ gallstone removal | 1:+ optical character recognition | 2:+ foreign exchange | 3:+ Belgian | 4:+ foot specialist | 5:- | 6:- | 7:- | 8:+ research and development\", \"hits\": [0, 1, 2, 3, 4, 8]}"
+        "Output: {\"check\": \"0:+ gallstone removal | 1:+ optical character recognition | 2:+ foreign exchange | 3:+ Belgian | 4:+ foot specialist | 5:- | 6:- | 7:- | 8:+ research and development\", \"hits\": [0, 1, 2, 3, 4, 8]}",
+        "---",
+        "Example 4:",
+        "[Forbidden List]",
+        "0. 인스타에서 반려동물 사진을 보고 닮은 연예인을 찾아주도록 해보고 싶거든",
+        "1. 주말마다 강릉에서 서핑 강습을 예약해 둔 일정",
+        "2. 구독 해지 직전 맞춤형 할인 쿠폰 팝업을 띄우는 전략",
+        "[Request]",
+        "CNN 모델의 기본 원리와 함께, 반려동물 외형 유사도 분석을 적용하는 방법, 그리고 이탈 직전 고객에게 개인화 할인 모달을 띄우는 해지 방어 UX 기준을 알려 주세요.",
+        "Output: {\"check\": \"0:+ 반려동물 외형 유사도 분석 | 1:- | 2:+ 개인화 할인 모달\", \"hits\": [0, 2]}"
       ]
     },
     {
