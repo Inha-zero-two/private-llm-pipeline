@@ -231,10 +231,9 @@ class FrontierClient:
     def decide_context(self, run_id: int, need: list[str] | None) -> ContextMode:
         """이번 요청에 이전 프론티어 대화를 이어 붙일지(keep) 새로 시작할지(reset) 판단.
 
-        직전 회차와 need가 완전히 같을 때만 keep. 같은 정보를 다시 묻는 경우라 앞 답을
-        알아야 더 구체적으로 물을 수 있음. need가 다르거나 일부만 겹치면 reset.
+        직전 회차 need와 같거나 그 부분집합일 때 keep. 남은 미해결 항목을 이어서 묻는 경우라
+        앞 답을 알아야 더 구체적으로 물을 수 있음. 새 항목이 추가되거나 겹치지 않으면 reset.
         앞서 받은 답은 메모에 있어 요청문에 반영되므로, 끊어도 잃는 정보가 적고 비용이 줆.
-        설계서는 로컬 모델 판단(DECIDE_CONTEXT)이지만 지연을 줄이려고 need 비교로 대체.
         need 순서는 보지 않음. 이전 대화나 need가 없으면 reset.
         """
         if not need:
@@ -242,7 +241,11 @@ class FrontierClient:
         with self._lock:
             has_history = bool(self._contexts.get(run_id))
             previous = self._context_needs.get(run_id)
-        return "keep" if has_history and previous == frozenset(need) else "reset"
+        return (
+            "keep"
+            if has_history and previous is not None and frozenset(need) <= previous
+            else "reset"
+        )
 
     def send(
         self,
@@ -254,7 +257,7 @@ class FrontierClient:
         """누출 검사를 통과한 요청문을 프론티어로 보내고 답변·사용량·비용 반환.
 
         pd_table: 전송 당시 개인정보 허용 상태를 기록할 표.
-        need: 이번 회차에 묻는 정보(Plan.need). 직전 회차와 같을 때만 이전 대화를 붙임.
+        need: 이번 회차에 묻는 정보(Plan.need). 직전 회차 need의 부분집합이면 이전 대화를 붙임.
         일시 오류(429·5xx·네트워크·타임아웃)는 최대 3회 시도.
         키·모델·한도 오류와 재시도 소진은 FrontierError(ConnectionError).
         stop(run_id) 호출 시 즉시 FrontierCancelledError.

@@ -21,7 +21,6 @@ REQUIRED_PROMPTS = (
     "PARSE_RULES",
     "MATCH_RULES",
     "CONSENT",
-    "DECIDE_CONTEXT",
     "FRONTIER",
     "MEMO_SUMMARY",
     "INTERPRET_CONSENT",
@@ -72,7 +71,7 @@ class PromptManager:
                     raise ValueError
                 if not isinstance(name, str) or not name.strip():
                     raise ValueError
-                # 필수 단계(0~13)는 지정된 번호와 이름이 서로 일치해야 함
+                # 필수 단계(0~12)는 지정된 번호와 이름이 서로 일치해야 함
                 if idx < len(REQUIRED_PROMPTS) or name in REQUIRED_PROMPTS:
                     if idx >= len(REQUIRED_PROMPTS) or REQUIRED_PROMPTS[idx] != name:
                         raise ValueError

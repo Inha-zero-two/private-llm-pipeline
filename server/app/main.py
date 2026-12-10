@@ -544,7 +544,7 @@ class Main:
                     "request": request_text,
                 },
             )
-            # need가 직전 회차와 같을 때만 이전 프론티어 대화를 이어 보낸다.
+            # need가 직전 회차와 같거나 부분집합일 때만 이전 프론티어 대화를 이어 보낸다.
             reply = await self._call(
                 self.frontier_client.send, run_id, request_text, pd_table, need
             )

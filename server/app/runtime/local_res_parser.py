@@ -10,7 +10,6 @@ from ..models.consent_results import ConsentDecision
 from ..models.enums import PromptIdx
 from ..models.llm_results import (
     ConsentText,
-    ContextMode,
     DetectedItem,
     Index,
     JudgeResult,
@@ -35,7 +34,6 @@ OUTPUT_FORMAT: dict[PromptIdx, tuple[TypeAdapter[ParsedResult], str | None] | No
     PromptIdx.MATCH_RULES: (TypeAdapter(list[RuleMatch]), "matches"),
     PromptIdx.CONSENT: (TypeAdapter(ConsentText), None),
     PromptIdx.INTERPRET_CONSENT: (TypeAdapter(list[ConsentDecision]), "decisions"),
-    PromptIdx.DECIDE_CONTEXT: (TypeAdapter(ContextMode), "context"),
     PromptIdx.WRITE: None,
     PromptIdx.REWRITE: None,
     PromptIdx.ANSWER: None,
