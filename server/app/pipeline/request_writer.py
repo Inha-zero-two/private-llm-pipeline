@@ -124,7 +124,12 @@ class RequestWriter:
     def _generate(
         self, run_id: int, input_: str, prompt_idx: PromptIdx, chat_id: int | None
     ) -> str | None:
-        """Runner로 텍스트를 생성하고 정리. 실패·중지·빈 답변·입력 초과는 None."""
+        """Runner로 텍스트를 생성하고 정리.
+
+        형식·출력 길이·빈 응답 실패는 None을 반환해 Main이 regen_limit 안에서
+        다시 쓰거나 로컬 답변으로 넘기게 하고(설계서 3.2), 중지·연결·시간 초과·
+        입력 한도·설정 오류는 예외로 전달한다.
+        """
         if self._runner is None:
             raise PipelineError(ErrorCode.CONFIGURATION_ERROR, ErrorStage(prompt_idx))
         # 입력이 한도를 넘으면 모델을 부르지 않고 실패로 처리
@@ -134,17 +139,12 @@ class RequestWriter:
             run_id, input_, prompt_idx, chat_id
         )
         if not ok:
+            if reason in ("parse_failed", "length_failed"):
+                return None
             raise model_failure(reason, ErrorStage(prompt_idx))
         if not isinstance(output, str) or not output.strip():
-            raise PipelineError(
-                ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage(prompt_idx)
-            )
-        cleaned = _clean(output)
-        if cleaned is None:
-            raise PipelineError(
-                ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage(prompt_idx)
-            )
-        return cleaned
+            return None
+        return _clean(output)
 
 
 def _input_limit(runner: LocalLLMRunner, prompt_idx: PromptIdx) -> int:

@@ -670,10 +670,8 @@ class Main:
                     return request_text
                 if not guard_result.hits:
                     # 검사 모델이 형식을 끝내 못 맞췄다. 무엇을 고칠지 모르므로
-                    # 다시 쓰지 않고 실패로 처리한다. (설계서 3.3)
-                    raise PipelineError(
-                        ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD
-                    )
+                    # 외부로 보내지 않고 재작성 없이 바로 regen_limit으로 로컬 답변에 넘긴다. (설계서 §2.4 5단계 · §3.3)
+                    return None
                 hits = guard_result.hits
 
             if regen_count >= self.regen_limit:

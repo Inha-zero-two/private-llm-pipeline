@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from app.models.enums import PromptIdx
-from app.models.errors import ErrorCode, PipelineError
+from app.models.errors import ErrorCode, ErrorStage, PipelineError
 from app.pipeline.request_writer import INPUT_TOKEN_LIMIT, RequestWriter
 
 PD_TABLE = [
@@ -68,3 +68,38 @@ def test_rewrite_uses_smaller_runner_limit() -> None:
         writer.rewrite(previous, [2], ["지원동기"], PD_TABLE, 1)
     assert caught.value.code == ErrorCode.INPUT_LIMIT_EXCEEDED
     assert runner.requests == []
+
+
+@pytest.mark.parametrize(
+    "runner_return",
+    [
+        (None, False, 1, 0, "parse_failed"),
+        (None, False, 1, 0, "length_failed"),
+        ("   ", True, 1, 1, "stop"),
+        ("요청문:", True, 1, 1, "stop"),
+    ],
+)
+def test_format_or_empty_failure_returns_none(runner_return: tuple[Any, ...]) -> None:
+    runner = FakeRunner()
+    runner.request = lambda *args, **kwargs: runner_return  # type: ignore[method-assign]
+    writer = RequestWriter(runner)  # type: ignore[arg-type]
+    assert writer.write("질문", "", PD_TABLE, ["지원동기"], 1, 1) is None
+    assert writer.rewrite("이전 요청문", [2], ["지원동기"], PD_TABLE, 1, 1) is None
+
+
+@pytest.mark.parametrize(
+    ("reason", "code"),
+    [
+        ("unavailable", ErrorCode.LOCAL_LLM_UNAVAILABLE),
+        ("timeout", ErrorCode.LOCAL_LLM_TIMEOUT),
+    ],
+)
+def test_infra_failure_still_raises_pipeline_error(
+    reason: str, code: ErrorCode
+) -> None:
+    runner = FakeRunner()
+    runner.request = lambda *args, **kwargs: (None, False, 1, 0, reason)  # type: ignore[method-assign]
+    writer = RequestWriter(runner)  # type: ignore[arg-type]
+    with pytest.raises(PipelineError) as caught:
+        writer.write("질문", "", PD_TABLE, ["지원동기"], 1, 1)
+    assert (caught.value.code, caught.value.stage) == (code, ErrorStage.WRITE)

@@ -173,3 +173,46 @@ def test_parser_strips_fenced_json_whitespace_before_period_repair() -> None:
     prose_wrapped = 'Here is the result:\n```json\n{"needs": ["Topic"]}\n```'
     with pytest.raises(OutputFormatError):
         parser(prose_wrapped, PromptIdx.NEEDS)
+
+
+@pytest.mark.parametrize(
+    "runner_return",
+    [
+        (None, False, 10, 5, "parse_failed"),
+        (None, False, 10, 5, "length_failed"),
+        ("not-a-list", True, 10, 5, "stop"),
+        ([99], True, 10, 5, "stop"),
+    ],
+)
+def test_guard_format_or_index_failure_returns_unpassed_without_hits(
+    runner_return: tuple[object, ...],
+) -> None:
+    runner = Mock()
+    runner.request.return_value = runner_return
+    guard = LeakGuard(runner)
+    table = [{"pd_id": 1, "text": "UnmatchedSecret", "category": 2, "allowed": False}]
+    res = guard.detect(1, "Clean request.", table)
+    assert res.passed is False
+    assert res.hits == []
+
+
+def test_chunk2_format_failure_is_not_masked_by_chunk1_hits() -> None:
+    runner = Mock()
+    runner.request.side_effect = [
+        ([0], True, 10, 5, "stop"),
+        (None, False, 10, 5, "parse_failed"),
+    ]
+    guard = LeakGuard(runner)
+    table = [
+        {
+            "pd_id": 100 + i,
+            "text": f"EntityUnmatched{i}",
+            "category": 2,
+            "allowed": False,
+        }
+        for i in range(10)
+    ]
+    res = guard.detect(1, "Clean generic summary request.", table)
+    assert res.passed is False
+    assert res.hits == []
+    assert runner.request.call_count == 2

@@ -23,7 +23,8 @@ flowchart TD
     A["detect(run_id, request_text, pd_table)"] --> B{"비허용 항목이 있나"}
     B -->|없음| P["passed=True, hits=[] (모델 호출 없음)"]
     B -->|있음| C["build_guard_input → LocalLLMRunner.request(GUARD), 이전 대화 없이"]
-    C -->|검사 장애·형식 실패| F["오류 전파, 외부 전송 금지"]
+    C -->|연결·시간초과·입력초과·중지| F["오류 전파, 외부 전송 금지"]
+    C -->|형식·길이·번호 오류| U["passed=False, hits=[] (외부 전송 금지, regen_limit으로 로컬 답변)"]
     C -->|"{hits: [번호]}"| D["to_guard_result"]
     D -->|빈 목록| P2["passed=True"]
     D -->|번호 → PDId| H["passed=False, hits=[PDId...]"]
@@ -43,8 +44,8 @@ flowchart TD
 
 - 검사 대상은 `allowed=False`인 항목. 이 순서가 모델에 보이는 번호
 - `GUARD` 출력 형식(`{"hits": [번호]}`)은 LocalResParser가 검사하고, 형식 오류 재시도(최대 3회)는 Runner가 처리
-- 번호는 중복 제거한다. 범위 밖 번호·잘못된 번호·누락된 PDId는 MODEL_RESPONSE_INVALID / GUARD로 처리한다.
-- 모델 연결·시간 초과·출력 형식 실패를 실제 누출 검출과 구분한다. [오류 계약](errors.md)을 따른다.
+- 번호는 중복 제거한다. 범위 밖 번호·잘못된 번호·누락된 PDId는 `passed=False, hits=[]`로 반환한다(설계 3.3).
+- 모델 연결·시간 초과·입력 한도 초과·중지 오류는 예외로 전파하고, 출력 형식·길이 실패는 `passed=False, hits=[]`로 반환한다. [오류 계약](errors.md)을 따른다.
 - 잘못된 호출(빈 요청문, 표 형식 오류)은 예외
 
 ## Main 연결
@@ -55,7 +56,8 @@ Main의 `_write_safe_request()`는 정상 검사 결과와 검사 장애를 구�
 | --- | --- |
 | `passed=True` | 프론티어로 전송 |
 | `passed=False`, hits 있음 | `RequestWriter.rewrite()`로 고친 뒤 다시 검사 |
-| 검사 자체 실패 또는 `passed=False`, hits 없음 | 해당 오류를 전파하고 전송하지 않음. regen_limit으로 오분류하지 않음 |
+| 검사 형식·번호 실패 (`passed=False`, hits 없음) | 무엇을 고칠지 알 수 없으므로 재작성·외부 전송 없이 `regen_limit`으로 로컬 답변 생성 |
+| 검사 모델 연결·시간 초과·입력 한도·중지 장애 | 해당 오류를 전파하고 전송하지 않음 |
 
 - 동작 로그(`log_event(run_id, "guard", ...)`)는 ChatManager 구현 후 연결. 지금은 주석으로 위치만 표시
 

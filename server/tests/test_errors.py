@@ -17,6 +17,7 @@ from app.models.errors import (
     describe_error,
     model_failure,
 )
+from app.models.llm_results import GuardResult
 from app.models.schemas import RunConfig
 from app.pipeline.leak_guard import LeakGuard
 from app.pipeline.planner import Planner
@@ -25,13 +26,19 @@ from app.privacy.pd_detector import PDDetector
 from app.runtime.context_manager import ContextManager
 
 
+def _make_failure_runner(reason: str) -> Mock:
+    runner = Mock()
+    runner.request.return_value = (None, False, None, None, reason)
+    runner.tokenize.return_value = []
+    runner.prompt_manager = None
+    return runner
+
+
 @pytest.mark.parametrize(
     ("reason", "code"),
     [
         ("unavailable", ErrorCode.LOCAL_LLM_UNAVAILABLE),
         ("timeout", ErrorCode.LOCAL_LLM_TIMEOUT),
-        ("parse_failed", ErrorCode.MODEL_RESPONSE_INVALID),
-        ("length_failed", ErrorCode.MODEL_OUTPUT_LIMIT),
         ("context_full", ErrorCode.INPUT_LIMIT_EXCEEDED),
     ],
 )
@@ -48,10 +55,7 @@ from app.runtime.context_manager import ContextManager
 def test_modules_keep_runner_failure_reason(
     reason: str, code: ErrorCode, stage: ErrorStage
 ) -> None:
-    runner = Mock()
-    runner.request.return_value = (None, False, None, None, reason)
-    runner.tokenize.return_value = []
-    runner.prompt_manager = None
+    runner = _make_failure_runner(reason)
     table = [{"pd_id": 1, "text": "secret", "category": 0, "allowed": False}]
     operations = {
         ErrorStage.DETECT: lambda: PDDetector(runner).detect(1, 1, 1, "question"),
@@ -67,6 +71,58 @@ def test_modules_keep_runner_failure_reason(
     with pytest.raises(PipelineError) as caught:
         operations[stage]()
     assert (caught.value.code, caught.value.stage) == (code, stage)
+
+
+@pytest.mark.parametrize(
+    ("reason", "code"),
+    [
+        ("parse_failed", ErrorCode.MODEL_RESPONSE_INVALID),
+        ("length_failed", ErrorCode.MODEL_OUTPUT_LIMIT),
+    ],
+)
+@pytest.mark.parametrize(
+    "stage",
+    [
+        ErrorStage.DETECT,
+        ErrorStage.NEEDS,
+        ErrorStage.JUDGE,
+    ],
+)
+def test_detect_needs_judge_keep_format_failure_reason(
+    reason: str, code: ErrorCode, stage: ErrorStage
+) -> None:
+    runner = _make_failure_runner(reason)
+    table = [{"pd_id": 1, "text": "secret", "category": 0, "allowed": False}]
+    operations = {
+        ErrorStage.DETECT: lambda: PDDetector(runner).detect(1, 1, 1, "question"),
+        ErrorStage.NEEDS: lambda: Planner(runner).list_needs("question", 1, 1),
+        ErrorStage.JUDGE: lambda: Planner(runner).judge(
+            "question", "", table, 1, 1, ["need"]
+        ),
+    }
+    with pytest.raises(PipelineError) as caught:
+        operations[stage]()
+    assert (caught.value.code, caught.value.stage) == (code, stage)
+
+
+@pytest.mark.parametrize("reason", ["parse_failed", "length_failed"])
+def test_write_and_guard_return_fallback_on_format_failure(reason: str) -> None:
+    runner = _make_failure_runner(reason)
+    table = [{"pd_id": 1, "text": "secret", "category": 0, "allowed": False}]
+    assert RequestWriter(runner).write("question", "", table, ["need"], 1, 1) is None
+    assert (
+        RequestWriter(runner).rewrite("previous request", [1], ["need"], table, 1, 1)
+        is None
+    )
+    assert LeakGuard(runner).detect(1, "request", table) == GuardResult(
+        passed=False, hits=[]
+    )
+
+    stopped_runner = _make_failure_runner("stopped")
+    with pytest.raises(asyncio.CancelledError):
+        RequestWriter(stopped_runner).write("question", "", table, ["need"], 1, 1)
+    with pytest.raises(asyncio.CancelledError):
+        LeakGuard(stopped_runner).detect(1, "request", table)
 
 
 @pytest.mark.parametrize(

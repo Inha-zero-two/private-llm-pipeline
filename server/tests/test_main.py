@@ -13,7 +13,6 @@ import pytest
 from app.data.memo_manager import MemoManager
 from app.main import STOPPED_MARK, Main
 from app.models.enums import EndReason
-from app.models.errors import ErrorCode, ErrorStage, PipelineError
 from app.models.schemas import PrivacySetting, RunConfig, RunEvent, StartedRun
 
 
@@ -666,15 +665,34 @@ def test_guard_format_failure_does_not_rewrite() -> None:
     guard = FakeLeakGuard(log)
     guard.passed = False  # hits 없이 실패 = 검사 모델이 형식을 못 맞춤
     main = make_main(log, planner=FakePlanner(log, enough_after=99), leak_guard=guard)
-    with pytest.raises(PipelineError) as caught:
-        asyncio.run(main.run_pipeline(1, "질문"))
-    assert (caught.value.code, caught.value.stage) == (
-        ErrorCode.MODEL_RESPONSE_INVALID,
-        ErrorStage.GUARD,
-    )
+    asyncio.run(main.run_pipeline(1, "질문"))
 
     assert "rewrite" not in names(log)
-    assert finished_with(log) is None
+    assert "send" not in names(log)
+    assert finished_with(log) == EndReason.REGEN_LIMIT
+    assert ("notify_limited", EndReason.REGEN_LIMIT) in log
+
+
+def test_write_format_failure_retries_up_to_regen_limit_then_falls_back() -> None:
+    log: list[tuple[Any, ...]] = []
+    writer = FakeRequestWriter(log)
+    writer.write = lambda *args, **kwargs: (log.append(("write",)), None)[1]  # type: ignore[method-assign]
+    guard = Mock(wraps=FakeLeakGuard(log))
+    main = make_main(
+        log,
+        regen_limit=2,
+        planner=FakePlanner(log, enough_after=99),
+        request_writer=writer,
+        leak_guard=guard,
+    )
+    asyncio.run(main.run_pipeline(1, "질문"))
+
+    assert names(log).count("write") == 3
+    assert guard.detect.call_count == 0
+    assert "rewrite" not in names(log)
+    assert "send" not in names(log)
+    assert finished_with(log) == EndReason.REGEN_LIMIT
+    assert ("notify_limited", EndReason.REGEN_LIMIT) in log
 
 
 def test_deny_all_can_finish_when_replan_has_enough_information() -> None:

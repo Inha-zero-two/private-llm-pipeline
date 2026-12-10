@@ -95,7 +95,8 @@ class LeakGuard:
 
         검사 대상(비허용 항목)이 없으면 모델 없이 통과.
         결정론적 일치 항목은 즉시 적발해 제외하고 나머지 항목만 청크 단위로 모델 검사.
-        모델 실패·형식 오류·중지는 passed=False, hits=[] (무엇을 고칠지 모름).
+        형식 오류·출력 한도·잘못된 번호는 passed=False, hits=[] (설계서 3.3).
+        중지·연결·시간 초과·입력 한도·설정 오류는 예외로 전달.
         """
         # 1. 입력값 확인
         if not isinstance(request_text, str) or not request_text.strip():
@@ -121,9 +122,7 @@ class LeakGuard:
         for item in target_items:
             if _deterministic_match(item.text, request_text, category=item.category):
                 if item.pd_id is None:
-                    raise PipelineError(
-                        ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD
-                    )
+                    return GuardResult(passed=False, hits=[])
                 hit_id_set.add(item.pd_id)
             else:
                 remaining_items.append(item)
@@ -136,10 +135,15 @@ class LeakGuard:
                 run_id, guard_input, PromptIdx.GUARD, chat_id
             )
             if not ok:
+                if reason in ("parse_failed", "length_failed"):
+                    return GuardResult(passed=False, hits=[])
                 raise model_failure(reason, ErrorStage.GUARD)
             if not isinstance(hit_idx, list):
-                raise PipelineError(ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD)
+                return GuardResult(passed=False, hits=[])
             chunk_result = self.to_guard_result(hit_idx, chunk)
+            if not chunk_result.passed and not chunk_result.hits:
+                # 뒤쪽 청크가 형식 실패면 앞 청크 결과만으로 고치지 않고 실패 처리
+                return GuardResult(passed=False, hits=[])
             hit_id_set.update(chunk_result.hits)
 
         ordered_hits: list[int] = []
@@ -169,14 +173,14 @@ class LeakGuard:
     ) -> GuardResult:
         """모델이 돌려준 번호를 PDId로 바꿈. hits가 비었을 때만 통과.
 
-        설계 보완: 번호를 돌려줬는데 모두 범위 밖이거나 ID가 없는 항목이면
-        누출 여부를 확신할 수 없으므로 통과시키지 않고 형식 실패와 같이 처리.
+        설계 3.3: 범위 밖 번호·잘못된 번호·ID 없는 항목이 있으면
+        누출 여부를 확신할 수 없으므로 passed=False, hits=[]로 반환한다.
         """
         hits: list[int] = []
         if any(
             type(idx) is not int or not 0 <= idx < len(target_items) for idx in hit_idx
         ):
-            raise PipelineError(ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD)
+            return GuardResult(passed=False, hits=[])
         flagged = False  # 모델이 무언가 걸렸다고 답했는지
         for idx in hit_idx:
             if isinstance(idx, bool) or not isinstance(idx, int):
@@ -186,9 +190,7 @@ class LeakGuard:
                 pd_id = target_items[idx].pd_id
                 if pd_id is None:
                     # 걸린 항목을 ID로 가리킬 수 없으면 고칠 수 없으므로 실패
-                    raise PipelineError(
-                        ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD
-                    )
+                    return GuardResult(passed=False, hits=[])
                 if pd_id not in hits:
                     hits.append(pd_id)
 
@@ -196,5 +198,5 @@ class LeakGuard:
             return GuardResult(passed=False, hits=hits)
         if flagged:
             # 번호는 돌려줬지만 쓸 수 있는 번호가 없음 → 통과시키지 않음
-            raise PipelineError(ErrorCode.MODEL_RESPONSE_INVALID, ErrorStage.GUARD)
+            return GuardResult(passed=False, hits=[])
         return GuardResult(passed=True, hits=[])

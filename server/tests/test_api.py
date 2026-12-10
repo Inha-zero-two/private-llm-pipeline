@@ -755,16 +755,12 @@ def test_history_survives_restart(make_client: Any) -> None:
     assert events_of(restarted, run_id)[-1]["event"] == "done"
 
 
-@pytest.mark.parametrize(
-    "stage", ["DETECT", "NEEDS", "JUDGE", "WRITE", "GUARD", "REWRITE", "ANSWER"]
-)
+@pytest.mark.parametrize("stage", ["DETECT", "NEEDS", "JUDGE", "ANSWER"])
 def test_failed_model_output_keeps_code_stage_and_never_sends_unchecked_request(
     make_client: Any, stage: str
 ) -> None:
     outputs = {**SIMPLE_RUN, "DETECT": [DETECT_TWO]}
-    outputs[stage] = [""] if stage in {"WRITE", "REWRITE", "ANSWER"} else ["not-json"]
-    if stage == "REWRITE":
-        outputs["GUARD"] = ['{"hits": [0]}']
+    outputs[stage] = [""] if stage == "ANSWER" else ["not-json"]
     if stage == "ANSWER":
         outputs["WRITE"] = [
             "직장인이 이직을 준비할 때 무엇부터 하면 좋을지 알려 주세요."
@@ -783,6 +779,29 @@ def test_failed_model_output_keeps_code_stage_and_never_sends_unchecked_request(
     assert detail["endReason"] is None
     if stage != "ANSWER":
         assert gateway.requests == []
+    assert client.get(f"/api/chats/{chat_id}").status_code == 200
+
+
+@pytest.mark.parametrize("stage", ["WRITE", "GUARD", "REWRITE"])
+def test_write_rewrite_guard_format_failure_falls_back_to_regen_limit(
+    make_client: Any, stage: str
+) -> None:
+    outputs = {**SIMPLE_RUN, "DETECT": [DETECT_TWO]}
+    outputs[stage] = [""] if stage in {"WRITE", "REWRITE"} else ["not-json"]
+    if stage == "REWRITE":
+        outputs["GUARD"] = ['{"hits": [0]}']
+    client, _, gateway = make_client(outputs)
+    chat_id, run_id = start(client)
+    events = events_of(client, run_id)
+    terminal = events[-1]
+    detail = client.get(f"/api/runs/{run_id}").json()
+    assert terminal["event"] == "done"
+    assert terminal["data"]["endReason"] == "regen_limit"
+    assert terminal["data"]["limited"] == LIMITED_MESSAGES[EndReason.REGEN_LIMIT]
+    assert detail["status"] == "finished"
+    assert detail["errorCode"] is None
+    assert detail["endReason"] == "regen_limit"
+    assert gateway.requests == []
     assert client.get(f"/api/chats/{chat_id}").status_code == 200
 
 
