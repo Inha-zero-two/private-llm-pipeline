@@ -147,18 +147,28 @@ def test_unnamed_prose_deny_rule_prompt_and_exact_substring_check(
             )
         ],
     )
-    question = "이번 프로젝트는 사람들의 카톡 내용을 보고 비슷한 채팅방을 자동으로 묶어주는 기능이야."
-    prose_span = "사람들의 카톡 내용을 보고 비슷한 채팅방을 자동으로 묶어주는 기능"
+    question = (
+        "이번 새 프로젝트는 음성 합성 기술을 쓰는 거거든? "
+        "이걸로 노인들의 통화 음성을 분석해보고 싶어."
+    )
+    atomic_spans = ["음성 합성 기술", "노인들의 통화 음성을 분석"]
     model.outputs.append(
-        json.dumps({"items": [{"text": prose_span, "category": 3}]}, ensure_ascii=False)
+        json.dumps(
+            {"items": [{"text": span, "category": 3} for span in atomic_spans]},
+            ensure_ascii=False,
+        )
     )
 
     found = PDDetector(runner).detect(1, 1, 1, question, setting)
-    assert [(item.text, item.category) for item in found] == [(prose_span, 3)]
+    assert [(item.text, item.category) for item in found] == [
+        (span, 3) for span in atomic_spans
+    ]
 
     system_prompt = model.messages[-1][0]["content"]
     assert '"protected_targets"' in system_prompt
     assert detect_en in system_prompt
+    assert "새 프로젝트" in system_prompt
+    assert "FULL-MESSAGE MULTI-SENTENCE SCAN" in system_prompt
     assert "NO concrete entity, quote, code line, or value" not in system_prompt
 
     model.outputs.append('{"items":[{"text":"프로젝트 세부 내용","category":3}]}')
