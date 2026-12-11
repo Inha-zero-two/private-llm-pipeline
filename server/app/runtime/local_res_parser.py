@@ -11,7 +11,7 @@ from ..models.enums import PromptIdx
 from ..models.llm_results import (
     ConsentText,
     DetectedItem,
-    Index,
+    GuardOutput,
     JudgeResult,
     ParsedResult,
     Rule,
@@ -29,7 +29,7 @@ OUTPUT_FORMAT: dict[PromptIdx, tuple[TypeAdapter[ParsedResult], str | None] | No
     PromptIdx.DETECT: (TypeAdapter(list[DetectedItem]), "items"),
     PromptIdx.NEEDS: (TypeAdapter(list[str]), "needs"),
     PromptIdx.JUDGE: (TypeAdapter(JudgeResult), None),
-    PromptIdx.GUARD: (TypeAdapter(list[Index]), "hits"),
+    PromptIdx.GUARD: (TypeAdapter(GuardOutput), None),
     PromptIdx.PARSE_RULES: (TypeAdapter(list[Rule]), "rules"),
     PromptIdx.MATCH_RULES: (TypeAdapter(list[RuleMatch]), "matches"),
     PromptIdx.CONSENT: (TypeAdapter(ConsentText), None),

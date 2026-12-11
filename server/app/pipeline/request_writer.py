@@ -87,10 +87,12 @@ class RequestWriter:
         pd_table: list[Any],
         run_id: int | None = None,
         chat_id: int | None = None,
+        hit_quotes: dict[int, str] | None = None,
     ) -> str | None:
         """누출 검사에 걸린 항목의 표현만 고친 요청문 반환. 생성에 실패하면 None 반환.
 
         hits: LeakGuard가 돌려준 비허용 개인정보 ID 목록.
+        hit_quotes: LeakGuard가 요청문에서 짚어낸 항목 ID별 실제 누출 구절.
         need의 질문 내용과 이미 허용된 정보는 바꾸지 않도록 모델에 지시.
         """
         # 1. 입력값 확인
@@ -108,7 +110,7 @@ class RequestWriter:
 
         rewrite_input = (
             f"[Previous Request]\n{previous_request.strip()}\n\n"
-            f"[Personal Data to Fix]\n{_pd_lines(hit_items, allowed=False)}\n\n"
+            f"[Personal Data to Fix]\n{_fix_pd_lines(hit_items, hit_quotes)}\n\n"
             f"[Required Info]\n{need_text}\n\n"
             f"[Allowed Personal Data]\n{_pd_lines(items, allowed=True)}"
         )
@@ -176,6 +178,22 @@ def _need_text(need: list[str]) -> str:
     if not lines:
         raise ValueError("물어볼 정보(need)가 비어 있습니다")
     return "\n".join(lines)
+
+
+def _fix_pd_lines(
+    hit_items: list[PDItem], hit_quotes: dict[int, str] | None = None
+) -> str:
+    """고칠 금지 항목 목록을 만들고, LeakGuard가 찾은 실제 누출 구절이 있으면 함께 붙인다."""
+    quotes = hit_quotes or {}
+    lines: list[str] = []
+    for item in hit_items:
+        label = LLM_CATEGORY_LABEL.get(item.category, "personal_data")
+        base = f"- {item.text} ({label})"
+        quote = quotes.get(item.pd_id) if item.pd_id is not None else None
+        if isinstance(quote, str) and quote.strip():
+            base += f' -> leaked in [Previous Request] as: "{quote.strip()}"'
+        lines.append(base)
+    return "\n".join(lines) if lines else "None"
 
 
 def _pd_lines(items: list[PDItem], *, allowed: bool) -> str:

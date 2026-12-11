@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from .consent_results import ConsentDecision
 
@@ -45,10 +45,31 @@ class JudgeResult(BaseModel):
     need_idx: list[Index] = Field(default_factory=list, alias="needIdx")  # 남은 need
 
 
+def _coerce_optional_check(v: object) -> str | list[str] | None:
+    """check 필드가 문자열이나 문자열 목록이면 보존하고, 그 외 타입은 None으로 넘겨 hits 엄격 검증을 방해하지 않는다."""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, list) and all(isinstance(item, str) for item in v):
+        return v
+    return None
+
+
+class GuardOutput(BaseModel):
+    """GUARD 모델 출력. hits는 엄격히 검사하고 check 근거 문자열은 있으면 함께 보존한다."""
+
+    hits: list[Index]
+    check: Annotated[
+        str | list[str] | None, BeforeValidator(_coerce_optional_check)
+    ] = None
+
+
 class GuardResult(BaseModel):
-    # LeakGuard.detect() 결과. Main은 passed로 전송 여부, hits로 재작성 대상을 정함
+    # LeakGuard.detect() 결과. Main은 passed로 전송 여부, hits/quotes로 재작성 대상을 정함
     passed: bool  # True면 프론티어로 전송 가능, False면 전송하지 않음
     hits: list[int] = Field(default_factory=list)  # 요청문에 드러난 금지 항목의 PDId
+    quotes: dict[int, str] = Field(
+        default_factory=dict
+    )  # PDId별 요청문 내 실제 누출 구절
 
 
 class ConsentText(BaseModel):
@@ -73,6 +94,7 @@ ParsedResult = (
     | list[DetectedItem]
     | list[str]
     | JudgeResult
+    | GuardOutput
     | list[int]
     | list[Rule]
     | list[RuleMatch]

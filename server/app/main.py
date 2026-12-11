@@ -647,6 +647,7 @@ class Main:
 
         while True:
             hits: list[Any] = []  # 누출 검사에 걸린 개인정보 항목 ID
+            hit_quotes: dict[int, str] = {}  # 항목 ID별 요청문 내 실제 누출 구절
             # 요청문 초안은 산출물로 남기지 않는다. 실제 보낸 요청문은 외부 질의 기록에 있고,
             # 차단된 초안에는 개인정보가 들어 있을 수 있다.
             # request_text가 None이면 생성 실패. 검사에 걸린 것과 같이 센다.
@@ -673,6 +674,7 @@ class Main:
                     # 외부로 보내지 않고 재작성 없이 바로 regen_limit으로 로컬 답변에 넘긴다. (설계서 §2.4 5단계 · §3.3)
                     return None
                 hits = guard_result.hits
+                hit_quotes = getattr(guard_result, "quotes", None) or {}
 
             if regen_count >= self.regen_limit:
                 return None
@@ -698,6 +700,7 @@ class Main:
                     pd_table,
                     run_id,
                     chat_id,
+                    *((hit_quotes,) if hit_quotes else ()),
                 )
 
     async def _answer(

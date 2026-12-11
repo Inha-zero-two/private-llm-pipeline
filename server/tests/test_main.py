@@ -186,6 +186,7 @@ class FakeRequestWriter(Recorder):
         pd_table: list[Any],
         run_id: int | None = None,
         chat_id: int | None = None,
+        hit_quotes: dict[int, str] | None = None,
     ) -> str:
         self.record("rewrite", hits)
         return "고친 요청문"
