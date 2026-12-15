@@ -24,8 +24,11 @@ def test_judge_prompt_is_language_neutral_and_encodes_two_question_checklist() -
     )
     for required_key in ('"enough"', '"needConsent"', '"consentItems"', '"needIdx"'):
         assert required_key in prompt
-    assert "RULE 0" in prompt
-    assert "Round 0" in prompt
+    assert "RULE 0" not in prompt
+    assert "Round 0" not in prompt
+    assert "Round >= 1" not in prompt
+    assert "RULE 1" in prompt
+    assert "RULE 2" in prompt
     assert "allowed=False" in prompt
     assert "allowed=True" in prompt
 
