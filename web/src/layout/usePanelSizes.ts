@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_PANELS, PANEL_STORAGE_KEY, panelSizes, readPanelPreferences } from './panelSizes'
-import type { PanelName, RightPanel } from './panelSizes'
+import type { PanelName } from './panelSizes'
 
-export function usePanelSizes(sidebarOpen: boolean, rightEnabled: boolean, panel: RightPanel) {
+export function usePanelSizes(sidebarOpen: boolean, rightEnabled: boolean) {
   const [preferred, setPreferred] = useState(() => {
     try {
       return readPanelPreferences(localStorage.getItem(PANEL_STORAGE_KEY))
@@ -23,7 +23,7 @@ export function usePanelSizes(sidebarOpen: boolean, rightEnabled: boolean, panel
       /* 저장이 차단되어도 현재 창에서는 조절할 수 있다 */
     }
   }, [preferred])
-  const sizes = panelSizes(viewport, sidebarOpen, rightEnabled, preferred, panel)
+  const sizes = panelSizes(viewport, sidebarOpen, rightEnabled, preferred)
   return {
     ...sizes,
     resize: (name: PanelName, width: number) => {
