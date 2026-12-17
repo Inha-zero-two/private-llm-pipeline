@@ -18,7 +18,7 @@
 
 | 이름 | 기본값 | 내용 |
 | --- | --- | --- |
-| `COMPARISON_ENABLED` | 켬 | `0`·`false`·`off`·`no`(대소문자 무시)면 끔. 서버 시작 시 한 번 읽는다 |
+| `COMPARISON_ENABLED` | 켬 | `0`·`false`·`off`·`no`(대소문자 무시)면 끔. 끄면 비교 답변을 만들지 않고 화면의 비교 패널도 숨긴다. 서버 시작 시 한 번 읽으므로 바꾼 뒤 서버를 다시 시작한다 |
 | `FRONTIER_API_KEY` · `FRONTIER_BASE_URL` · `FRONTIER_MODEL` | 파이프라인과 같음 | 프론티어 단독도 같은 모델·주소·키를 쓴다 |
 
 | 상황 | 비교 |
