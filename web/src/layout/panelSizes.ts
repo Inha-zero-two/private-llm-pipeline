@@ -1,31 +1,18 @@
 export type PanelPreferences = {
   sidebar: number | null
   comparison: number | null
-  pipeline: number | null
 }
 export type PanelName = keyof PanelPreferences
-/** 오른쪽에 붙는 패널. 기본 화면은 모델 비교, 발표 화면은 실행 파이프라인 */
-export type RightPanel = Exclude<PanelName, 'sidebar'>
 
-export const DEFAULT_PANELS: PanelPreferences = { sidebar: null, comparison: null, pipeline: null }
+export const DEFAULT_PANELS: PanelPreferences = { sidebar: null, comparison: null }
 const MAIN_MIN = 360
 export const PANEL_STORAGE_KEY = 'pipeline.panel-widths.v1'
 
-/** 오른쪽 패널별 너비 범위. 파이프라인은 단계 결과가 붙어 비교 패널보다 넓게 시작한다 */
-const RIGHT: Record<
-  RightPanel,
-  { min: number; max: number; initial: (viewport: number) => number }
-> = {
-  comparison: {
-    min: 260,
-    max: 800,
-    initial: (viewport) => Math.min(360, Math.max(280, viewport * 0.27)),
-  },
-  pipeline: {
-    min: 380,
-    max: 1100,
-    initial: (viewport) => Math.min(760, Math.max(440, viewport * 0.4)),
-  },
+/** 오른쪽 모델 비교 패널의 너비 범위 */
+const RIGHT = {
+  min: 260,
+  max: 800,
+  initial: (viewport: number) => Math.min(360, Math.max(280, viewport * 0.27)),
 }
 
 export function readPanelPreferences(value: string | null): PanelPreferences {
@@ -38,7 +25,6 @@ export function readPanelPreferences(value: string | null): PanelPreferences {
     return {
       sidebar: width('sidebar'),
       comparison: width('comparison'),
-      pipeline: width('pipeline'),
     }
   } catch {
     return { ...DEFAULT_PANELS }
@@ -51,15 +37,14 @@ export function panelSizes(
   open: boolean,
   rightEnabled: boolean,
   preferred: PanelPreferences,
-  panel: RightPanel = 'comparison',
 ) {
-  const range = RIGHT[panel]
+  const range = RIGHT
   const sideBySide = viewport > 1100 && rightEnabled
   const rightMin = range.min
   const sidebarMin = 180
   const wantedRight = Math.min(
     range.max,
-    Math.max(rightMin, preferred[panel] ?? range.initial(viewport)),
+    Math.max(rightMin, preferred.comparison ?? range.initial(viewport)),
   )
   const sidebarMax = Math.max(
     sidebarMin,
